@@ -163,7 +163,7 @@ canvas.sig{width:100%;height:170px;background:#fff;border:1px dashed var(--muted
 <body>
 <div class="app" id="app">
   <aside>
-    <div class="brand"><div class="iso"><i style="background:var(--c)"></i><i style="background:var(--m)"></i><i style="background:var(--y)"></i><i style="background:#000;outline:1px solid #2A3E5C"></i></div><div><b>OA 360</b><small>Office Automation · <span title="Versión del sistema">v1.24 · 26 nov</span></small></div></div>
+    <div class="brand"><div class="iso"><i style="background:var(--c)"></i><i style="background:var(--m)"></i><i style="background:var(--y)"></i><i style="background:#000;outline:1px solid #2A3E5C"></i></div><div><b>OA 360</b><small>Office Automation · <span title="Versión del sistema">v1.25 · 26 nov</span></small></div></div>
     <nav id="nav"></nav>
     <div class="who" id="who">Conectando…</div>
   </aside>
@@ -1275,7 +1275,8 @@ const AF={
  async repartir(_,m){const rp={};m.querySelectorAll("[data-rp]").forEach(x=>{const n=Math.max(0,Math.min(200,parseInt(x.value)||0));if(n)rp[x.dataset.rp]=n});
   const f=val(m,"#rp_f"),cola=val(m,"#rp_cola"),tel=val(m,"#rp_tel")!=="0";if(!Object.keys(rp).length){toast("Pon cuántas empresas a cada persona");return}if(!f){toast("Elige el día");return}
   const tot=Object.values(rp).reduce((a,b)=>a+b,0);if(!confirm(`¿Repartir ${tot} empresas con seguimiento el ${sdate(f)}?`))return;
-  try{const r=await rpc("prosp_repartir",{p_cola:cola,p_tel:tel,p_reparto:rp,p_fecha:f});const txt=Object.entries(r||{}).map(([k,n])=>nombreP(k)+": "+n).join(" · ");
+  try{let r={};if(cola==="_persona"){const M=crmCfg().miembros||{};for(const [pid,nn] of Object.entries(rp)){Object.assign(r,await rpc("prosp_repartir",{p_cola:(M[pid]||{}).cola||"tlal",p_tel:tel,p_reparto:{[pid]:nn},p_fecha:f}))}}
+   else r=await rpc("prosp_repartir",{p_cola:cola,p_tel:tel,p_reparto:rp,p_fecha:f});const txt=Object.entries(r||{}).map(([k,n])=>nombreP(k)+": "+n).join(" · ");
    toast(txt?"Repartidas · "+txt:"No había empresas libres en esa cola");pflush("hoy","cola","list")}catch(e){}render()},
  facPdf:id=>pdfEstadoCuenta(id),
  facCsv:mes=>facCsv(mes),
@@ -1585,7 +1586,7 @@ const CANP=Object.fromEntries(CANALES_P.map(c=>[c[0],c]));
 const RESULT_P=[["enviado","Correo / mensaje enviado","contactado"],["sin_respuesta","No contesta / sin respuesta","contactado"],["hablo","Habló con alguien (seguir)","contactado"],["interesado","Interesado","conversacion"],["cita","Cita / diagnóstico agendado","diagnostico"],["propuesta","Propuesta / cotización enviada","propuesta"],["ganado","Cerró: nuevo cliente","ganado"],["no_interesa","No le interesa","descartado"],["dato_erroneo","Dato erróneo","descartado"],["nota","Solo nota interna",null]];
 const RESP_L=Object.fromEntries(RESULT_P.map(r=>[r[0],r[1]])),RESP_ST=Object.fromEntries(RESULT_P.map(r=>[r[0],r[2]]));
 const LISTAS_P={renta:"Prospecto renta",usados:"Prospecto usados/refacc.",cliente:"Cliente actual",perdido:"Cliente perdido",manual:"Prospecto (manual)"};
-const COLAS=[["tlal1","Tlalnepantla · 1.º AHORA: empresas fuera de la campaña de correo"],["tlalA","Tlalnepantla · 2.º DESDE EL 13-NOV: prioridad A (ya recibieron el correo)"],["postmail","Llamar a quien ya recibió correo y no respondió"],["ole1","Oleada 1 · renta A con correo directo"],["ole2","Oleada 2 · renta A con correo genérico"],["ole3","Oleada 3 · renta A solo teléfono"],["rentaA","Renta prioridad A (todas)"],["rentaB","Renta prioridad B"],["usadosA","Usados/refacciones prioridad A"],["perdido","Clientes perdidos (recuperar)"],["cliente","Clientes actuales (venta cruzada)"]];
+const COLAS=[["vecinos","Municipios vecinos · Naucalpan, Cuautitlán, Tultitlán, Atizapán, Coacalco, GAM, Azcapotzalco"],["tlal1","Tlalnepantla · 1.º AHORA: empresas fuera de la campaña de correo"],["tlalA","Tlalnepantla · 2.º DESDE EL 13-NOV: prioridad A (ya recibieron el correo)"],["postmail","Llamar a quien ya recibió correo y no respondió"],["ole1","Oleada 1 · renta A con correo directo"],["ole2","Oleada 2 · renta A con correo genérico"],["ole3","Oleada 3 · renta A solo teléfono"],["rentaA","Renta prioridad A (todas)"],["rentaB","Renta prioridad B"],["usadosA","Usados/refacciones prioridad A"],["perdido","Clientes perdidos (recuperar)"],["cliente","Clientes actuales (venta cruzada)"]];
 const METAS_DEF={contactado:500,conversacion:40,diagnostico:15,propuesta:10,ganado:3};
 const DIAS_P=[[1,"L"],[2,"M"],[3,"X"],[4,"J"],[5,"V"],[6,"S"],[0,"D"]];
 const PR={tab:"hoy",f:{sort:"score"},page:0,sel:new Set(),cola:null,dashP:"mes",dashW:"",cache:{},busy:{}};
@@ -1629,7 +1630,7 @@ function pHoy(){
   const yo=S.me.id,ver=["admin","direccion"].includes(S.rol),me=ver&&PR.hoyDe?PR.hoyDe:yo,otro=me!==yo,t=hoyP();const H=pload("hoy:"+me,()=>rpc("prosp_hoy",{p_persona:me}));
   if(H===undefined)return `<div class="panel empty">Cargando tu día…</div>`;if(!H)return `<div class="panel empty">No se pudo cargar. Recarga la página.</div>`;
   const frio=frioP(me),meta=metaDiaP(me),n=H.hechos.length,falta=Math.max(0,meta-n);
-  PR.cola=PR.cola||(()=>{try{return localStorage.getItem("oa_cola")}catch(e){return null}})()||"tlal1";
+  PR.cola=PR.cola||((crmCfg().miembros||{})[me]||{}).cola||(()=>{try{return localStorage.getItem("oa_cola")}catch(e){return null}})()||"tlal1";
   const libres=frio&&H.nnuevos<Math.max(falta,1)?pload("cola:"+PR.cola,()=>rpc("prosp_cola",{p_cola:PR.cola,p_tel:true,p_tomar:0})):null;
   const fila=(l,seg,hecho)=>`<div class="pitem"><div style="min-width:0"><div class="b click" data-pop="${esc(l.id)}">${esc(l.empresa)} ${l.prio?`<span class="prio">${esc(l.prio)} ${l.score||""}</span>`:""}</div>
     <div class="muted sm">${esc(l.seg||LISTAS_P[l.lista]||"")}${l.mun?" · "+esc(l.mun):""}${l.emp?" · "+esc(l.emp)+" empl.":""}</div>
@@ -1727,7 +1728,7 @@ function pResultados(){
 const habilSig=()=>{const d=cdmx();d.setUTCDate(d.getUTCDate()+1);while([0,6].includes(d.getUTCDay()))d.setUTCDate(d.getUTCDate()+1);return d.toISOString().slice(0,10)};
 function pRepartir(){const C=crmCfg();const fr=personasP().filter(m=>{const c=(C.miembros||{})[m.id];return c&&c.activo!==false&&c.frio});
   return `<div class="panel" style="margin-top:16px"><h2>Repartir para mañana</h2><p class="muted sm" style="margin-top:0">Toma de la cola las empresas con mayor puntuación, sin responsable y sin contactar, y le asigna a cada persona marcada «En frío» tantas como su meta de llamadas, con seguimiento para el día elegido. Ese día le salen en «Hoy».</p>
-   ${fr.length?`<div class="form"><label class="fl">Cola<select class="f" id="rp_cola">${[["tlal","Tlalnepantla de Baz (todas las de renta)"],...COLAS].map(([k,n])=>`<option value="${k}">${esc(n)}</option>`).join("")}</select></label>
+   ${fr.length?`<div class="form"><label class="fl">Cola<select class="f" id="rp_cola">${[["_persona","La cola de cada persona (Equipo y metas)"],["tlal","Tlalnepantla de Baz (todas las de renta)"],...COLAS].map(([k,n])=>`<option value="${k}">${esc(n)}</option>`).join("")}</select></label>
     <label class="fl">Día de seguimiento<input class="f" type="date" id="rp_f" value="${habilSig()}"></label><label class="fl">Solo con teléfono<select class="f" id="rp_tel"><option value="1">Sí</option><option value="0">No</option></select></label></div>
    <table class="tbl" style="margin-top:10px"><tr><th>Persona</th><th>Empresas a asignar</th></tr>${fr.map(m=>`<tr><td>${esc(m.nombre)}</td><td><input class="f" type="number" min="0" max="200" data-rp="${esc(m.id)}" value="${esc((C.miembros[m.id].meta)||0)}" style="width:90px"></td></tr>`).join("")}</table>
    <div class="row" style="margin-top:10px"><button class="btn pri" data-pa="repartir">Repartir</button><span class="muted sm">Si la cola se queda sin empresas, se asignan las que haya.</span></div>`
@@ -1735,9 +1736,9 @@ function pRepartir(){const C=crmCfg();const fr=personasP().filter(m=>{const c=(C
 function pEquipo(){
   const adm=S.rol==="admin",C=crmCfg(),M=metasP(),dis=adm?"":"disabled";
   return `<div class="grid g2" style="align-items:start"><div class="panel"><h2>Personas que contactan</h2><p class="muted sm" style="margin-top:0">Aparecen quienes tienen rol de administración, dirección, comercial, atención o jefe técnico en «Equipo y accesos».</p>
-    <table class="tbl"><tr><th>Persona</th><th>Llamadas/día</th><th>Leads calientes/día</th><th>En frío</th><th>En el CRM</th></tr>${personasP().map(m=>{const c=(C.miembros||{})[m.id]||{};return `<tr><td>${esc(m.nombre)}<div class="muted sm">${esc(m.id)}</div></td>
+    <table class="tbl"><tr><th>Persona</th><th>Llamadas/día</th><th>Leads calientes/día</th><th>En frío</th><th>Su cola de llamadas</th><th>En el CRM</th></tr>${personasP().map(m=>{const c=(C.miembros||{})[m.id]||{};return `<tr><td>${esc(m.nombre)}<div class="muted sm">${esc(m.id)}</div></td>
      <td><input class="f" type="number" min="0" data-pm="${esc(m.id)}" data-k="meta" value="${esc(c.meta??0)}" style="width:80px" ${dis}></td><td><input class="f" type="number" min="0" data-pm="${esc(m.id)}" data-k="calientes" value="${esc(c.calientes??5)}" style="width:80px" ${dis}></td>
-     <td><input type="checkbox" data-pm="${esc(m.id)}" data-k="frio" ${c.frio?"checked":""} ${dis}></td><td><input type="checkbox" data-pm="${esc(m.id)}" data-k="activo" ${(C.miembros||{})[m.id]&&c.activo!==false?"checked":""} ${dis}></td></tr>`}).join("")}</table>
+     <td><input type="checkbox" data-pm="${esc(m.id)}" data-k="frio" ${c.frio?"checked":""} ${dis}></td><td><select class="f" data-pm="${esc(m.id)}" data-k="cola" ${dis} style="max-width:200px"><option value="">—</option>${COLAS.map(([k,l])=>`<option value="${k}" ${c.cola===k?"selected":""}>${esc(l.split(" · ")[0]+(l.split(" · ")[1]?" · "+l.split(" · ")[1].slice(0,28):""))}</option>`).join("")}</select></td><td><input type="checkbox" data-pm="${esc(m.id)}" data-k="activo" ${(C.miembros||{})[m.id]&&c.activo!==false?"checked":""} ${dis}></td></tr>`}).join("")}</table>
     ${adm?`<div class="row" style="margin-top:10px"><button class="btn pri" data-pa="guardarEquipo">Guardar equipo</button></div>`:""}</div>
    <div class="panel"><h2>Metas mensuales del embudo</h2><div class="form">${PIPEP.map(s=>`<label class="fl">${FUNP[s]}<input class="f" type="number" min="0" data-pmeta="${s}" value="${M[s]}" ${dis}></label>`).join("")}</div>
     <p class="muted sm">Embudo de la estrategia: 500 contactadas → 40 conversaciones → 15 diagnósticos → 10 propuestas → 3 clientes nuevos al mes.</p>${adm?`<button class="btn pri" data-pa="guardarMetas">Guardar metas</button>`:""}</div></div>
@@ -1844,7 +1845,7 @@ Object.assign(A,{
  async tarea(){const txt=($("#pt_txt").value||"").trim();if(!txt){toast("Escribe la tarea");return}const k={texto:txt,persona:$("#pt_who").value,fecha:$("#pt_fe").value||hoyP(),hecha:false,por:S.me.id,creada:Date.now()};
   if(await save("tareas/"+uid(),k,k.persona===S.me.id?"Tarea añadida":"Tarea asignada a "+nombreP(k.persona)))render()},
  async informe(){const [a,b]=rangoP(PR.dashP),R=PR.cache[`res:${a}:${b}:${PR.dashW}`];if(R)pdfInformeP(R,a,b)},
- async guardarEquipo(){const m={...(crmCfg().miembros||{})};document.querySelectorAll("[data-pm]").forEach(el=>{const id=el.dataset.pm,k=el.dataset.k;m[id]=m[id]||{meta:0,calientes:5,frio:false};m[id][k]=el.type==="checkbox"?el.checked:+el.value||0});
+ async guardarEquipo(){const m={...(crmCfg().miembros||{})};document.querySelectorAll("[data-pm]").forEach(el=>{const id=el.dataset.pm,k=el.dataset.k;m[id]=m[id]||{meta:0,calientes:5,frio:false};m[id][k]=el.type==="checkbox"?el.checked:el.tagName==="SELECT"?el.value:+el.value||0});
   Object.keys(m).forEach(id=>{if(m[id].activo===false&&!m[id].meta&&!m[id].frio)delete m[id]});await save("config/crm",{...crmCfg(),miembros:m},"Equipo guardado")},
  async guardarMetas(){const g={};document.querySelectorAll("[data-pmeta]").forEach(el=>g[el.dataset.pmeta]=+el.value||0);await save("config/crm",{...crmCfg(),metas:g},"Metas guardadas")},
  addRutina(){const r=[...rutinasDraft(),{id:uid(),persona:S.me.id,texto:"Nueva rutina",dias:[1,2,3,4,5]}];save("config/crm",{...crmCfg(),rutinas:r},"Rutina añadida")},
