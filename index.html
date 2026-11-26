@@ -163,7 +163,7 @@ canvas.sig{width:100%;height:170px;background:#fff;border:1px dashed var(--muted
 <body>
 <div class="app" id="app">
   <aside>
-    <div class="brand"><div class="iso"><i style="background:var(--c)"></i><i style="background:var(--m)"></i><i style="background:var(--y)"></i><i style="background:#000;outline:1px solid #2A3E5C"></i></div><div><b>OA 360</b><small>Office Automation · <span title="Versión del sistema">v1.25 · 26 nov</span></small></div></div>
+    <div class="brand"><div class="iso"><i style="background:var(--c)"></i><i style="background:var(--m)"></i><i style="background:var(--y)"></i><i style="background:#000;outline:1px solid #2A3E5C"></i></div><div><b>OA 360</b><small>Office Automation · <span title="Versión del sistema">v1.26 · 26 nov</span></small></div></div>
     <nav id="nav"></nav>
     <div class="who" id="who">Conectando…</div>
   </aside>
@@ -340,9 +340,12 @@ const VIEWS=[
  {id:"manuales",n:"Manuales",ok:()=>true},
  {id:"config",n:"Equipo y accesos",ok:()=>S.owner||S.rol==="admin"}
 ];
-const cur=()=>{const h=(location.hash||"").slice(1);return VIEWS.find(v=>v.id===h&&v.ok())?h:(S.rol==="tecnico"?"midia":"inicio")};
+/* Acceso a cada sección: lo que administración marque en «Qué ve cada rol» manda; si no hay nada marcado, la regla del sistema */
+const PERM_FIJAS=["config","inicio"];
+function viewOk(v){if(v.id==="config")return v.ok();if(S.owner||S.rol==="admin")return v.ok();const o=((S.permisos||{})[v.id]||{})[S.rol];if(o===true||o===false)return o;return v.ok()}
+const cur=()=>{const h=(location.hash||"").slice(1);return VIEWS.find(v=>v.id===h&&viewOk(v))?h:(S.rol==="tecnico"?"midia":"inicio")};
 function renderNav(){
-  const vs=VIEWS.filter(v=>v.ok());const c=cur();
+  const vs=VIEWS.filter(v=>viewOk(v));const c=cur();
   const abiertos=[...S.tickets.values()].filter(t=>t.estado!=="cerrado").length;
   const mine=misTickets().length;const vpend=vPendientes();
   $("#nav").innerHTML=vs.map(v=>`<a href="#${v.id}" class="${v.id===c?"on":""}">${svg(v.id)}${v.n}${v.id==="servicio"&&abiertos?`<span class="n">${abiertos}</span>`:""}${v.id==="midia"&&mine?`<span class="n">${mine}</span>`:""}${v.id==="venta"&&vpend?`<span class="n">${vpend}</span>`:""}</a>`).join("");
@@ -351,7 +354,7 @@ function renderNav(){
   $("#mnav").innerHTML=enBarra.map(v=>`<a href="#${v.id}" class="${v.id===c?"on":""}">${svg(v.id)}${v.n.split(" ")[0]}</a>`).join("")+`<a href="#" data-mas class="${enBarra.some(v=>v.id===c)?"":"on"}">${svg("mas")}Más</a>`;
   $("#mnav").querySelector("[data-mas]").onclick=e=>{e.preventDefault();menuMas()};
 }
-function menuMas(){const vs=VIEWS.filter(v=>v.ok());const u=S.usuarios[S.me?.id]||{};
+function menuMas(){const vs=VIEWS.filter(v=>viewOk(v));const u=S.usuarios[S.me?.id]||{};
   drawer(`<button class="btn sm x" data-close>Cerrar</button><h2>Mi cuenta</h2><div class="muted">${esc(u.alias||S.me?.name||"")} · ${esc(ROLES[S.rol]||"")}<div class="sm">${esc(S.me?.id||"")}</div></div>
   <div class="row" style="margin:14px 0 18px"><button class="btn" id="mm_clave">Cambiar contraseña</button><button class="btn" id="mm_salir" style="color:var(--bad)">Salir</button></div>
   <div class="panel" style="padding:8px"><nav class="mmlist">${vs.map(v=>`<a href="#${v.id}" data-close class="${v.id===cur()?"on":""}">${svg(v.id)}<span>${v.n}</span></a>`).join("")}</nav></div>`,L=>{
@@ -674,11 +677,16 @@ function vEncuestas(){
   `<div class="panel" style="margin-bottom:14px"><h2>Cerrados sin encuesta (15 días)</h2>${sin.length?sin.slice(0,40).map(t=>{const c=S.clientes.get(t.clienteId)||{};const tel=t.telefono||(c.contactos||[])[0]?.tel||"";const txt=fillTpl(pRec,t);return `<div class="row" style="justify-content:space-between;border-top:1px solid var(--line);padding:8px 0"><div><b>${esc(t.folio)}</b> · ${esc(t.cliente||"")} <span class="muted sm">· cerrado ${fd(t.fin)}</span></div><div class="row"><button class="btn sm" data-copy="${esc(fillTpl(pCer,t))}">Copiar cierre + encuesta</button><button class="btn sm" data-copy="${esc(txt)}">Copiar recordatorio</button>${tel?`<a class="btn sm wa" target="_blank" rel="noopener" href="${esc(waLink(tel,txt))}">WhatsApp</a>`:""}</div></div>`}).join(""):`<p class="muted sm" style="margin:0">Todos los servicios cerrados recientes ya tienen encuesta.</p>`}</div>`+
   (R.length?`<div class="panel"><h2>Respuestas recientes</h2>${R.slice(0,30).map(t=>`<div style="border-top:1px solid var(--line);padding:10px 0"><div><b>${esc(t.folio)}</b> · ${esc(t.cliente||"")} · <span class="muted">${esc(t.tecnicoId?nombreDe(t.tecnicoId):"")} · ${fd(t.encuesta.t)}</span> ${encMala(t.encuesta)?(t.encuesta.atendida?'<span class="chip">Atendida</span>':'<span class="chip bad">Revisar</span>'):'<span class="chip ok">Bien</span>'}</div>${encResumen(t)}</div>`).join("")}</div>`:"");
 }
-/* Qué ve cada rol: se calcula con las mismas reglas del menú, así siempre coincide con el sistema */
+/* Qué ve cada rol: editable por administración; se guarda en config/permisos */
 function permisosHtml(){const sv={rol:S.rol,owner:S.owner};const R=Object.keys(ROLES);const V=VIEWS.filter(v=>v.id!=="config");
-  const m=R.map(r=>{S.rol=r;S.owner=false;return V.map(v=>{try{return !!v.ok()}catch(e){return false}})});S.rol=sv.rol;S.owner=sv.owner;
-  return `<div class="panel wrap" style="margin-top:16px"><h2>Qué ve cada rol</h2><p class="muted sm" style="margin-top:0">Secciones del menú a las que entra cada rol. «Equipo y accesos» solo la ve Administración. Para cambiar lo que ve un rol, pídeselo a Claude.</p>
-   <table class="tbl sm"><tr><th>Sección</th>${R.map(r=>`<th style="text-align:center">${esc(ROLES[r])}</th>`).join("")}</tr>${V.map((v,i)=>`<tr><td class="b">${esc(v.n)}</td>${R.map((r,j)=>`<td style="text-align:center">${m[j][i]?'<span style="color:var(--ok);font-weight:800">✓</span>':'<span class="muted">—</span>'}</td>`).join("")}</tr>`).join("")}</table></div>`}
+  const base=R.map(r=>{S.rol=r;S.owner=false;return V.map(v=>{try{return !!v.ok()}catch(e){return false}})});S.rol=sv.rol;S.owner=sv.owner;
+  const P=S.permisos||{};const ed=(S.owner||S.rol==="admin")&&canW();
+  const val=(v,r,i,j)=>{const o=(P[v.id]||{})[r];return o===true||o===false?o:base[j][i]};
+  return `<div class="panel wrap" style="margin-top:16px"><h2>Qué ve cada rol</h2><p class="muted sm" style="margin-top:0">Marca o desmarca las secciones que ve cada rol y pulsa «Guardar permisos». Aplica al momento para todos; cada quien lo ve al recargar. Administración no se cambia aquí (ve todo lo de su trabajo), e «Equipo y accesos» solo la ve Administración. Las casillas con borde azul son cambios tuyos sobre lo que trae el sistema.</p>
+   <table class="tbl sm"><tr><th>Sección</th>${R.map(r=>`<th style="text-align:center">${esc(ROLES[r])}</th>`).join("")}</tr>${V.map((v,i)=>`<tr><td class="b">${esc(v.n)}</td>${R.map((r,j)=>{const on=r==="admin"?base[j][i]:val(v,r,i,j);const cambio=r!=="admin"&&((P[v.id]||{})[r]===true||(P[v.id]||{})[r]===false)&&(P[v.id]||{})[r]!==base[j][i];
+     return `<td style="text-align:center"><input type="checkbox" data-perm="${esc(v.id)}|${r}" data-base="${base[j][i]?1:0}" ${on?"checked":""} ${!ed||r==="admin"?"disabled":""} aria-label="${esc(v.n)} · ${esc(ROLES[r])}" style="width:18px;height:18px;${cambio?"outline:2px solid var(--blue);outline-offset:2px":""}"></td>`}).join("")}</tr>`).join("")}</table>
+   ${ed?`<div class="row" style="margin-top:12px"><button class="btn pri" data-a="guardarPermisos">Guardar permisos</button><button class="btn" data-a="restablecerPermisos">Volver a lo que trae el sistema</button></div>`:""}
+   <p class="muted sm">Ojo: <b>Prospectos</b> además lo revisa la base de datos. Si se lo das a un rol que hoy no lo tiene (Facturación o Técnico), verá la sección vacía hasta ajustar la base de datos; pídeselo a Claude.</p></div>`}
 function vConfig(){
   const U=Object.entries(S.usuarios);
   return header("Equipo y accesos","Cada persona entra con su correo; aquí le asignas su rol y el nombre que verá el equipo.")+
@@ -1258,6 +1266,9 @@ const AF={
  async delLoc(x){const [id,l]=x.split("|");const c=S.clientes.get(id);const L0=locsCli(c).find(y=>y.id===l);if(!L0||!confirm("¿Eliminar la localidad «"+L0.nombre+"»? Sus equipos pasan a General."))return;
   for(const e of [...S.equipos.values()].filter(e=>e.clienteId===id&&e.loc===l)){if(await upd("equipos/"+e._id,{loc:""}))e.loc=""}
   const locs=locsCli(c).filter(y=>y.id!==l);if(await upd("clientes/"+id,{locs},"Localidad eliminada")){c.locs=locs;COBLOC[id]="";openCliente(id,"cobro")}},
+ async guardarPermisos(_,m){const P={};m.querySelectorAll("[data-perm]").forEach(x=>{if(x.disabled)return;const [v,r]=x.dataset.perm.split("|");const b=x.dataset.base==="1";if(x.checked!==b){(P[v]=P[v]||{})[r]=x.checked}});
+  if(await save("config/permisos",{v:P,por:S.me?.id||"",t:Date.now()},"Permisos guardados")){S.permisos=P;render()}},
+ async restablecerPermisos(){if(!confirm("¿Volver a los accesos que trae el sistema para todos los roles?"))return;if(await save("config/permisos",{v:{},por:S.me?.id||"",t:Date.now()},"Accesos restablecidos")){S.permisos={};render()}},
  async facGuardar(id,L){const [cid,mes]=id.split("__");const c=S.clientes.get(cid);const ls=L._leer();
   const malo=ls.find(l=>(l.finBN!==""&&num(l.finBN)<num(l.iniBN))||(l.finColor&&num(l.finColor)<num(l.iniColor))||(l.finScan&&num(l.finScan)<num(l.iniScan)));if(malo){toast("Hay un contador final menor que el inicial. Revísalo.");return}
   if(ls.some(l=>l.finBN==="")&&ls.length){toast("Falta el contador final de algún equipo");return}
@@ -2337,7 +2348,7 @@ async function start(session){
   listen("clientes",S.clientes);listen("equipos",S.equipos);listen("tickets",S.tickets);listen("oportunidades",S.opps);listen("solicitudes",S.sol);listen("inventario",S.inv);listen("cotizaciones",S.cot);listen("venta",S.venta);listen("tecnicos",S.tecs);listen("vehiculos",S.vehiculos);listen("plantillas",S.plantillas);listen("consultas",S.consultas);listen("tareas",S.tareas);listen("manuales",S.manuales);listen("facturacion",S.fac);db.doc("config/comisiones").onSnapshot(s=>{S.comisiones=(s.exists&&s.data())||null;if(S.gateOk)later()});
   db.doc("config/crm").onSnapshot(s=>{S.crm=(s.exists&&s.data())||null;if(S.gateOk)later()});
   db.doc("crm_hechos/"+new Date(Date.now()+TZ).toISOString().slice(0,10)).onSnapshot(s=>{S.crmHechos=(s.exists&&s.data())||{};if(S.gateOk)later()});
-  db.doc("config/empresa").onSnapshot(s=>{S.empresa=(s.exists&&s.data())||{}});
+  db.doc("config/empresa").onSnapshot(s=>{S.empresa=(s.exists&&s.data())||{}});db.doc("config/permisos").onSnapshot(s=>{S.permisos=(s.exists&&s.data().v)||{};if(S.gateOk)later()});
 }
 (async()=>{
   const C=window.OA_CONFIG||{};
