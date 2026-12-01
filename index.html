@@ -163,7 +163,7 @@ canvas.sig{width:100%;height:170px;background:#fff;border:1px dashed var(--muted
 <body>
 <div class="app" id="app">
   <aside>
-    <div class="brand"><div class="iso"><i style="background:var(--c)"></i><i style="background:var(--m)"></i><i style="background:var(--y)"></i><i style="background:#000;outline:1px solid #2A3E5C"></i></div><div><b>OA 360</b><small>Office Automation · <span title="Versión del sistema">v1.26 · 26 nov</span></small></div></div>
+    <div class="brand"><div class="iso"><i style="background:var(--c)"></i><i style="background:var(--m)"></i><i style="background:var(--y)"></i><i style="background:#000;outline:1px solid #2A3E5C"></i></div><div><b>OA 360</b><small>Office Automation · <span title="Versión del sistema">v1.27 · 1 dic</span></small></div></div>
     <nav id="nav"></nav>
     <div class="who" id="who">Conectando…</div>
   </aside>
@@ -1319,12 +1319,12 @@ function vManuales(){
   M.sort((a,b)=>(a.categoria||"").localeCompare(b.categoria||"")||a.titulo.localeCompare(b.titulo));
   return header("Manuales","Guías de trabajo del equipo: guiones de llamada, procesos de servicio, formatos y reglas.",canMan()?`<button class="btn pri" data-a="nuevoManual">+ Nuevo manual</button>`:"")+
   `<div class="filters"><input class="f" placeholder="Buscar en los manuales…" data-f="man.q" value="${esc(f.q||"")}" style="flex:1;min-width:200px"><select class="f" data-f="man.cat"><option value="">Todas las áreas</option>${Object.entries(MCAT).map(([k,[n]])=>`<option value="${k}" ${f.cat===k?"selected":""}>${n}</option>`).join("")}</select></div>
-  <div class="grid g3">${M.map(m=>{const [cn,col]=MCAT[m.categoria]||MCAT.general;return `<div class="mcard" data-man="${esc(m._id)}"><i class="ink" style="background:${col}"></i><span class="chip">${cn}</span><div class="t">${esc(m.titulo)}</div><div class="muted sm">${esc(m.resumen||"")}</div><div class="muted sm" style="margin-top:8px">${(m.roles||[]).length?"Para: "+m.roles.map(r=>ROLES[r]||r).join(", "):"Para todo el equipo"}${m.actualizado?" · "+fd(m.actualizado):""}</div></div>`}).join("")||`<div class="panel empty" style="grid-column:1/-1">Aún no hay manuales${canMan()?". Crea el primero con «Nuevo manual».":"."}</div>`}</div>`;
+  <div class="grid g3">${M.map(m=>{const [cn,col]=MCAT[m.categoria]||MCAT.general;return `<div class="mcard" data-man="${esc(m._id)}"><i class="ink" style="background:${col}"></i><span class="chip">${cn}</span>${m.archivo?`<span class="chip" style="margin-left:4px">PDF</span>`:""}<div class="t">${esc(m.titulo)}</div><div class="muted sm">${esc(m.resumen||"")}</div><div class="muted sm" style="margin-top:8px">${(m.roles||[]).length?"Para: "+m.roles.map(r=>ROLES[r]||r).join(", "):"Para todo el equipo"}${m.actualizado?" · "+fd(m.actualizado):""}</div></div>`}).join("")||`<div class="panel empty" style="grid-column:1/-1">Aún no hay manuales${canMan()?". Crea el primero con «Nuevo manual».":"."}</div>`}</div>`;
 }
 function openManual(id){const m=S.manuales.get(id);if(!m)return;const [cn]=MCAT[m.categoria]||MCAT.general;
   drawer(`<button class="btn sm x" data-close>Cerrar</button><span class="chip">${cn}</span><h2 style="margin-top:6px">${esc(m.titulo)}</h2><div class="muted sm">${esc(m.resumen||"")}${m.actualizado?" · actualizado "+fd(m.actualizado)+" por "+esc(nombreDe(m.por)):""}</div>
-   <div class="row" style="margin:12px 0 4px"><button class="btn" data-a="pdfManual" data-id="${esc(id)}">Descargar PDF</button>${canMan()?`<button class="btn" data-a="editManual" data-id="${esc(id)}">Editar</button>`:""}</div>
-   <div class="panel man" style="margin-top:12px">${manHtml(m.contenido)}</div>`,L=>{L.querySelector(".dr").classList.add("wide");bindCommon(L)})}
+   <div class="row" style="margin:12px 0 4px">${m.archivo?`<a class="btn pri" href="${esc(fotoUrl(m.archivo.path))}" target="_blank" rel="noopener">Abrir ${esc(m.archivo.nombre||"PDF")}</a>`:""}${(m.contenido||"").trim()?`<button class="btn" data-a="pdfManual" data-id="${esc(id)}">Descargar PDF</button>`:""}${canMan()?`<button class="btn" data-a="editManual" data-id="${esc(id)}">Editar</button>`:""}</div>
+   ${(m.contenido||"").trim()?`<div class="panel man" style="margin-top:12px">${manHtml(m.contenido)}</div>`:""}${m.archivo?`<iframe src="${esc(fotoUrl(m.archivo.path))}" title="${esc(m.titulo)}" style="width:100%;height:75vh;border:1px solid var(--line);border-radius:10px;margin-top:12px"></iframe>`:""}`,L=>{L.querySelector(".dr").classList.add("wide");bindCommon(L)})}
 function manualForm(id){const m=id?S.manuales.get(id):{categoria:"comercial",roles:[]};
   drawer(`<button class="btn sm x" data-close>Cerrar</button><h2>${id?"Editar manual":"Nuevo manual"}</h2>
   <div class="panel" style="margin-top:14px"><div class="form">
@@ -1332,10 +1332,11 @@ function manualForm(id){const m=id?S.manuales.get(id):{categoria:"comercial",rol
    <label class="fl">Área<select class="f" id="mn_c">${Object.entries(MCAT).map(([k,[n]])=>`<option value="${k}" ${m.categoria===k?"selected":""}>${n}</option>`).join("")}</select></label>
    <label class="fl">Resumen (una línea)<input class="f" id="mn_r" value="${esc(m.resumen||"")}"></label>
    <div class="full"><div class="muted sm b" style="margin-bottom:6px">Quién lo ve (si no marcas nada, todo el equipo)</div><div class="row">${Object.entries(ROLES).map(([k,n])=>`<label class="row sm"><input type="checkbox" data-mrol="${k}" ${(m.roles||[]).includes(k)?"checked":""}> ${n}</label>`).join("")}</div></div>
-   <label class="fl full">Contenido<textarea class="f" id="mn_x" style="min-height:360px;font-family:ui-monospace,Menlo,monospace;font-size:13.5px">${esc(m.contenido||"")}</textarea></label>
+   <div class="full"><div class="muted sm b" style="margin-bottom:6px">Archivo PDF (opcional)</div><div class="row">${m.archivo?`<span class="sm">📎 ${esc(m.archivo.nombre)} <label class="sm"><input type="checkbox" id="mn_fdel"> quitar</label></span>`:""}<label class="btn sm">${m.archivo?"Cambiar PDF":"Adjuntar PDF"}<input type="file" accept="application/pdf,.pdf" id="mn_f" class="hide"></label><span class="muted sm" id="mn_fn"></span></div><p class="muted sm" style="margin:4px 0 0">Máximo 40 MB. Quien tenga el enlace puede abrir el archivo: no subas datos de clientes.</p></div>
+   <label class="fl full">Contenido${m.archivo?" (opcional si hay PDF)":""}<textarea class="f" id="mn_x" style="min-height:360px;font-family:ui-monospace,Menlo,monospace;font-size:13.5px">${esc(m.contenido||"")}</textarea></label>
    <p class="muted sm full" style="margin:0">Formato: <b># Título de sección</b> · <b>## Subtítulo</b> · <b>- punto de lista</b> · <b>&gt; frase del guion</b> (recuadro) · <b>! aviso importante</b> · <b>**negritas**</b>. Una línea en blanco separa párrafos.</p></div>
    <div class="row" style="margin-top:12px"><button class="btn pri" data-a="saveManual" data-id="${esc(id||"")}">Guardar</button><button class="btn" data-a="prevManual">Vista previa</button>${id?`<button class="btn" data-a="delManual" data-id="${esc(id)}" style="margin-left:auto;color:var(--bad)">Eliminar</button>`:""}</div>
-   <div id="mn_prev" class="man" style="margin-top:16px"></div></div>`,L=>{L.querySelector(".dr").classList.add("wide");bindCommon(L)})}
+   <div id="mn_prev" class="man" style="margin-top:16px"></div></div>`,L=>{L.querySelector(".dr").classList.add("wide");bindCommon(L);const fi=L.querySelector("#mn_f");fi&&fi.addEventListener("change",()=>{const f=fi.files[0];L.querySelector("#mn_fn").textContent=f?f.name+" · "+(f.size/1048576).toFixed(1)+" MB":""})})}
 function pdfManual(m){const {jsPDF}=window.jspdf;const d=new jsPDF({unit:"mm",format:"letter"});
   if(LOGO("oa"))d.addImage(LOGO("oa"),"JPEG",14,12,70,15);else{d.setFont("helvetica","bold");d.setFontSize(12);d.setTextColor(22,38,61);d.text("OFFICE AUTOMATION",14,20)}
   d.setFont("helvetica","bold");d.setFontSize(9);d.setTextColor(27,94,150);d.text("MANUAL · "+(MCAT[m.categoria]||MCAT.general)[0].toUpperCase(),196,18,{align:"right"});
@@ -1363,7 +1364,12 @@ const AM={
  prevManual(_,L){L.querySelector("#mn_prev").innerHTML=`<div class="panel">${manHtml(L.querySelector("#mn_x").value)}</div>`},
  async saveManual(id,L){const t=val(L,"#mn_t");if(!t){toast("Escribe el título");return}const roles=[...L.querySelectorAll("[data-mrol]")].filter(x=>x.checked).map(x=>x.dataset.mrol);
   const key=id||(t.normalize("NFKD").replace(/[^\w]+/g,"-").toLowerCase().replace(/^-|-$/g,"").slice(0,50)+"-"+uid().slice(-4));
-  const old=id?S.manuales.get(id):null;const d={titulo:t,categoria:val(L,"#mn_c"),resumen:val(L,"#mn_r"),roles,contenido:L.querySelector("#mn_x").value,actualizado:Date.now(),por:S.me?.id||"",version:((old&&old.version)||0)+1};
+  const old=id?S.manuales.get(id):null;let archivo=(old&&old.archivo)||null;if(L.querySelector("#mn_fdel")?.checked)archivo=null;
+  const f=L.querySelector("#mn_f")?.files[0];if(f){if(!/\.pdf$/i.test(f.name)&&f.type!=="application/pdf"){toast("El archivo tiene que ser PDF");return}if(f.size>40*1048576){toast("El PDF pasa de 40 MB");return}
+   const nom=f.name.normalize("NFKD").replace(/[^\w.]+/g,"-").replace(/^-+|-+$/g,"").toLowerCase()||"archivo.pdf";const path="manuales/"+key+"/"+uid().slice(-6)+"-"+nom;toast("Subiendo PDF…");
+   const {error}=await sb.storage.from("fotos").upload(path,f,{contentType:"application/pdf",upsert:true});if(error){toast("No se pudo subir el PDF");return}archivo={path,nombre:f.name,size:f.size}}
+  const contenido=L.querySelector("#mn_x").value;if(!contenido.trim()&&!archivo){toast("Escribe el contenido o adjunta un PDF");return}
+  const d={titulo:t,categoria:val(L,"#mn_c"),resumen:val(L,"#mn_r"),roles,contenido,archivo,actualizado:Date.now(),por:S.me?.id||"",version:((old&&old.version)||0)+1};
   if(await save("manuales/"+key,d,"Manual guardado")){S.manuales.set(key,{...d,_id:key});openManual(key)}},
  async delManual(id){if(!confirm("¿Eliminar este manual?"))return;try{await db.doc("manuales/"+id).del();S.manuales.delete(id);closeDr();toast("Manual eliminado");render()}catch(e){toast("No se pudo eliminar")}}
 };
