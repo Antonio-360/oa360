@@ -92,6 +92,28 @@
   const pct = (a, b) => b ? Math.round(100 * a / b) : 0;
   const fmt = n => Number(n || 0).toLocaleString("es-MX");
 
+  // Lectura automática: 4 frases como máximo, de lo más importante a lo menos
+  function lectura(D) {
+    const W = D.esta, A = D.anterior, meta = D.meta_dia * 5, nd = Object.keys(W.por_dia).length, out = [];
+    const cs = Object.entries(W.canales), vol = cs.slice().sort((a, b) => b[1].n - a[1].n)[0], best = cs.filter(c => c[1].n >= 5).sort((a, b) => b[1].pos / b[1].n - a[1].pos / a[1].n)[0];
+    const NC = { telefono: "el teléfono", whatsapp: "WhatsApp", email: "el correo", visita: "las visitas" };
+    let a = `Actividad al ${pct(W.empresas, meta)}% de la meta (${W.empresas} de ${meta})`;
+    if (A.empresas) a += `, ${W.empresas >= A.empresas ? "sube" : "baja"} ${Math.abs(pct(W.empresas - A.empresas, A.empresas))}% frente a la semana anterior`;
+    a += nd < 5 ? `; trabajó prospección ${nd} de 5 días.` : ".";
+    out.push(a);
+    if (best && vol && best[0] !== vol[0]) out.push(`${NC[best[0]] || best[0]} convierte ${pct(best[1].pos, best[1].n)}% y ${NC[vol[0]] || vol[0]} ${pct(vol[1].pos, vol[1].n)}%, pero usa más ${NC[vol[0]] || vol[0]}: mover volumen al canal que funciona.`.replace(/^./, c => c.toUpperCase()));
+    else if (W.llamadas) out.push(`De ${W.llamadas} llamadas contestaron ${pct(W.llamadas_contestadas, W.llamadas)}% y ${W.positivas} terminaron en respuesta positiva.`);
+    const pv = D.proceso.filter(p => !p.prox || p.prox < D.generado).length;
+    const ob = D.objeciones.slice().sort((x, y) => y.n - x.n)[0], nob = D.objeciones.reduce((t, o) => t + o.n, 0);
+    if (ob && nob >= 4) out.push(`La objeción que más frena es «${ob.nombre.toLowerCase()}» (${ob.n} de ${nob}).${D.cartas.enviadas ? ` ${D.cartas.enviadas - D.cartas.con_seguimiento} de ${D.cartas.enviadas} cartas enviadas no tuvieron seguimiento.` : ""}`);
+    else if (W.contactos && nob < 3) out.push(`Casi no anota por qué no avanzan las empresas: sin esas notas no se pueden trabajar las objeciones.`);
+    const V = D.vencidos;
+    if (pv) out.push(`${pv} de sus ${D.proceso.length} empresas en proceso tienen el seguimiento vencido o sin fecha: es lo primero que hay que atender.${V.total ? ` Además, ${V.total} vencidos en total (${V.edad["8+"]} de más de 8 días).` : ""}`);
+    else if (V.total) out.push(`${V.total} seguimientos vencidos, ${V.edad["8+"]} de más de 8 días: conviene limpiar (descartar o reprogramar) antes de llamar a nuevas.`);
+    if (out.length < 4 && D.proceso.length && !pv) out.push(`${D.proceso.length} empresas en proceso, todas con fecha de seguimiento.`);
+    return out.slice(0, 4);
+  }
+
   function preguntas(D) {
     const W = D.esta, t = W.canales.telefono || { n: 0, pos: 0 }, w = W.canales.whatsapp || { n: 0, pos: 0 }, nd = Object.keys(W.por_dia).length;
     return [nd < 5 ? `Trabajaste ${nd} de 5 días. ¿Qué te quitó tiempo?` : "¿Cómo organizas tu día para llegar a la meta?",
@@ -114,12 +136,15 @@
     const K = [[`${W.empresas}/${metaSem}`, `empresas · ${pct(W.empresas, metaSem)}% de la meta`, C], [W.llamadas, `llamadas · ${pct(W.llamadas_contestadas, W.llamadas)}% contestadas`, NAVY], [W.positivas, "respuestas positivas", OK], [D.proceso.length, "empresas en proceso", OK], [V.total, "seguimientos vencidos", M]];
     const kw = (CW - 4 * 4) / 5; K.forEach(([v, l, c], i) => { const x = X + i * (kw + 4); fill(SOFT); d.roundedRect(x, 26, kw, 19, 2, 2, "F"); fill(c); d.rect(x, 26, kw, 1.2, "F"); font(17, 1); col(i === 4 ? M : NAVY); T(v, x + 4, 36.5); font(8); col(MUT); T(fit(l, kw - 7), x + 4, 41.5); });
     // tarjetas
-    const gw = (CW - 2 * 5) / 3, r1 = 50, h1 = 74, r2 = r1 + h1 + 5, h2 = 70;
+    // Lectura
+    const LE = lectura(D); fill([234, 244, 250]); d.roundedRect(X, 49, CW, 26, 2, 2, "F"); fill(C); d.rect(X, 49, 1.2, 26, "F"); font(9.5, 1); col(NAVY); T("Lectura", X + 5, 55);
+    font(8); LE.forEach((t, i) => { const cx = X + 5 + (i % 2) * (CW / 2), cy = 60 + Math.floor(i / 2) * 8.5; fill(NAVY); d.circle(cx + 0.8, cy - 1, 0.7, "F"); col(NAVY); const L = d.splitTextToSize(t, CW / 2 - 10); d.text(L.slice(0, 2), cx + 3, cy, { lineHeightFactor: 1.15 }); });
+    const gw = (CW - 2 * 5) / 3, r1 = 79, h1 = 62, r2 = r1 + h1 + 4, h2 = 58;
     const card = (x, y, w, h, t, sub, bg) => { if (bg) { fill(bg); d.roundedRect(x, y, w, h, 2.5, 2.5, "F"); } else { str(LINE); d.setLineWidth(0.3); d.roundedRect(x, y, w, h, 2.5, 2.5, "S"); } font(10.5, 1); col(bg ? [122, 91, 0] : NAVY); T(t, x + 4, y + 7); if (sub) { font(7.5); col(MUT); T(sub, x + w - 4, y + 7, { align: "right" }); } };
     // 1 días
     let x = X; card(x, r1, gw, h1, "Empresas por día", "meta " + meta);
     const dk = [0, 1, 2, 3, 4].map(i => addD(D.semana.lunes, i)), mx = Math.max(meta * 1.3, ...dk.map(k => W.por_dia[k] || 0));
-    const bx = x + 6, bw = gw - 12, by = r1 + h1 - 12, bh = 44, slot = bw / 5;
+    const bx = x + 6, bw = gw - 12, by = r1 + h1 - 10, bh = 34, slot = bw / 5;
     str(NAVY); d.setLineWidth(0.5); d.line(bx, by, bx + bw, by);
     dk.forEach((k, i) => { const v = W.por_dia[k] || 0, h = bh * v / mx, xx = bx + i * slot + slot * 0.18; fill(v < meta ? [135, 197, 226] : C); if (h) d.rect(xx, by - h, slot * 0.64, h, "F"); font(8.5, 1); col(v ? NAVY : M); T(v, xx + slot * 0.32, by - h - 1.5, { align: "center" }); font(7.5); col(MUT); const dd = new Date(k + "T12:00:00Z"); T(DL[dd.getUTCDay()] + " " + dd.getUTCDate(), xx + slot * 0.32, by + 4.5, { align: "center" }); });
     const my = by - bh * meta / mx; str(M); d.setLineWidth(0.4); d.setLineDashPattern([1.2, 1], 0); d.line(bx, my, bx + bw, my); d.setLineDashPattern([], 0);
@@ -132,21 +157,21 @@
     // 3 en proceso
     x += gw + 5; card(x, r1, gw, h1, "En proceso", "siguiente paso");
     const PC = { conversacion: Y, diagnostico: C, propuesta: OK };
-    D.proceso.slice(0, 8).forEach((p, i) => { const yy = r1 + 15 + i * 5.6; fill(PC[p.estado] || MUT); d.circle(x + 5.5, yy - 1.1, 1.3, "F"); font(8.5, 1); col(NAVY); T(fit(p.empresa, gw - 32), x + 9, yy); const late = !p.prox || p.prox < D.generado; font(8, late); col(late ? M : MUT); T(p.prox ? corto(p.prox) : "sin fecha", x + gw - 4, yy, { align: "right" }); });
+    D.proceso.slice(0, 6).forEach((p, i) => { const yy = r1 + 15 + i * 5.6; fill(PC[p.estado] || MUT); d.circle(x + 5.5, yy - 1.1, 1.3, "F"); font(8.5, 1); col(NAVY); T(fit(p.empresa, gw - 32), x + 9, yy); const late = !p.prox || p.prox < D.generado; font(8, late); col(late ? M : MUT); T(p.prox ? corto(p.prox) : "sin fecha", x + gw - 4, yy, { align: "right" }); });
     if (!D.proceso.length) { font(9); col(MUT); T("Ninguna", x + 4, r1 + 16); }
-    if (D.proceso.length > 8) { font(7.5); col(MUT); T(`+${D.proceso.length - 8} más en OA 360`, x + 9, r1 + 15 + 8 * 5.6); }
+    if (D.proceso.length > 6) { font(7.5); col(MUT); T(`+${D.proceso.length - 6} más en OA 360`, x + 9, r1 + 15 + 6 * 5.6); }
     font(7); [["conversación", Y], ["cita", C], ["propuesta", OK]].forEach(([n, c], i) => { fill(c); d.circle(x + 5.5 + i * 26, r1 + h1 - 5.5, 1.1, "F"); col(MUT); T(n, x + 8 + i * 26, r1 + h1 - 4.6); });
     // 4 objeciones
     x = X; card(x, r2, gw, h2, "Objeciones", "veces");
     const ob = D.objeciones.slice().sort((a, b) => b.n - a.n).slice(0, 4), om = Math.max(1, ...ob.map(o => o.n));
-    ob.forEach((o, i) => { const yy = r2 + 15 + i * 13; font(8.5, 1); col(NAVY); T(fit(o.nombre, gw - 30), x + 4, yy); font(7.3); col(MUT); T(fit("> " + (TIP[o.clave] || ""), gw - 30), x + 4, yy + 4.2); fill(SOFT); d.rect(x + gw - 24, yy - 3, 12, 4, "F"); fill(M); d.rect(x + gw - 24, yy - 3, 12 * o.n / om, 4, "F"); font(9, 1); col(NAVY); T(o.n, x + gw - 4, yy, { align: "right" }); });
+    ob.forEach((o, i) => { const yy = r2 + 15 + i * 11; font(8.5, 1); col(NAVY); T(fit(o.nombre, gw - 30), x + 4, yy); font(7.3); col(MUT); T(fit("> " + (TIP[o.clave] || ""), gw - 30), x + 4, yy + 4.2); fill(SOFT); d.rect(x + gw - 24, yy - 3, 12, 4, "F"); fill(M); d.rect(x + gw - 24, yy - 3, 12 * o.n / om, 4, "F"); font(9, 1); col(NAVY); T(o.n, x + gw - 4, yy, { align: "right" }); });
     if (!ob.length) { font(9); col(MUT); T("Sin objeciones registradas", x + 4, r2 + 16); }
     // 5 vencidos
     x += gw + 5; card(x, r2, gw, h2, "Vencidos", "de " + fmt(D.asignadas) + " asignadas");
-    font(30, 1); col(M); T(fmt(V.total), x + 6, r2 + 27);
+    font(28, 1); col(M); T(fmt(V.total), x + 6, r2 + 24);
     const seg = [["1-3", [247, 185, 207]], ["4-7", [226, 85, 143]], ["8+", M]], tv = Math.max(1, V.total); let sx = x + 6; const sw = gw - 12;
-    seg.forEach(([k, c]) => { const w = sw * V.edad[k] / tv; fill(c); if (w) d.rect(sx, r2 + 32, w, 4, "F"); sx += w; });
-    seg.forEach(([k, c], i) => { const yy = r2 + 43 + i * 5; fill(c); d.circle(x + 7, yy - 1.1, 1.2, "F"); font(8.5); col(NAVY); T(k + " días", x + 10, yy); font(8.5, 1); T(V.edad[k], x + gw - 4, yy, { align: "right" }); });
+    seg.forEach(([k, c]) => { const w = sw * V.edad[k] / tv; fill(c); if (w) d.rect(sx, r2 + 29, w, 4, "F"); sx += w; });
+    seg.forEach(([k, c], i) => { const yy = r2 + 41 + i * 4.6; fill(c); d.circle(x + 7, yy - 1.1, 1.2, "F"); font(8.5); col(NAVY); T(k + " días", x + 10, yy); font(8.5, 1); T(V.edad[k], x + gw - 4, yy, { align: "right" }); });
     if (V.mas_atrasados[0]) { font(7.5); col(MUT); T(fit(`Más antiguo: ${V.mas_atrasados[0].empresa} (${V.mas_atrasados[0].dias} días)`, gw - 8), x + 4, r2 + h2 - 3); }
     // 6 preguntas + compromisos
     x += gw + 5; card(x, r2, gw, h2, "3 preguntas", "", YS);
@@ -156,5 +181,5 @@
     return d;
   }
 
-  root.datosSemanaP = datosSemanaP; root.pdfSeguimientoP = pdfSeguimientoP; root.preguntasSeguimientoP = preguntas;
+  root.datosSemanaP = datosSemanaP; root.pdfSeguimientoP = pdfSeguimientoP; root.preguntasSeguimientoP = preguntas; root.lecturaSeguimientoP = lectura;
 })(window);
