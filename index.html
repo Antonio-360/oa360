@@ -12,6 +12,7 @@
 <script src="config.js"></script>
 <script src="logos.js"></script>
 <script src="informe-comercial.js"></script>
+<script src="seguimiento-semanal.js"></script>
 <style>
 :root{
   --navy:#16263D;--navy2:#1F3350;--blue:#1B5E96;--teal:#3AAFC9;
@@ -164,7 +165,7 @@ canvas.sig{width:100%;height:170px;background:#fff;border:1px dashed var(--muted
 <body>
 <div class="app" id="app">
   <aside>
-    <div class="brand"><div class="iso"><i style="background:var(--c)"></i><i style="background:var(--m)"></i><i style="background:var(--y)"></i><i style="background:#000;outline:1px solid #2A3E5C"></i></div><div><b>OA 360</b><small>Office Automation · <span title="Versión del sistema">v1.28 · 10 dic</span></small></div></div>
+    <div class="brand"><div class="iso"><i style="background:var(--c)"></i><i style="background:var(--m)"></i><i style="background:var(--y)"></i><i style="background:#000;outline:1px solid #2A3E5C"></i></div><div><b>OA 360</b><small>Office Automation · <span title="Versión del sistema">v1.29 · 10 dic</span></small></div></div>
     <nav id="nav"></nav>
     <div class="who" id="who">Conectando…</div>
   </aside>
@@ -1633,8 +1634,9 @@ const chipP=e=>`<span class="chip ${e==="ganado"?"ok":TERMP.has(e)?"bad":["conve
 const cdot=c=>`<i class="cdot" style="background:${(CANP[c]||CANP.otro)[2]}"></i>`;
 
 function vProspectos(){
-  const tabs=[["hoy","Hoy"],["empresas","Empresas"],["resultados","Resultados"],["equipo","Equipo y metas"]];
-  const body={hoy:pHoy,empresas:pEmpresas,resultados:pResultados,equipo:pEquipo}[PR.tab]();
+  const tabs=[["hoy","Hoy"],["empresas","Empresas"],["resultados","Resultados"],...(puedeSegP()?[["seguimiento","Seguimiento semanal"]]:[]),["equipo","Equipo y metas"]];
+  if(PR.tab==="seguimiento"&&!puedeSegP())PR.tab="hoy";
+  const body={hoy:pHoy,empresas:pEmpresas,resultados:pResultados,seguimiento:pSeguimiento,equipo:pEquipo}[PR.tab]();
   return header("Prospectos","Las 41,094 empresas del DENUE y el seguimiento comercial del equipo.",`<button class="btn" data-pa="nueva">+ Empresa</button>`)+
    `<div class="tabs">${tabs.map(([k,n])=>`<button class="${PR.tab===k?"on":""}" data-ptab="${k}">${n}</button>`).join("")}</div>${body}`;
 }
@@ -1710,6 +1712,28 @@ function pEmpresas(){
     <td class="sm">${esc(l.seg||LISTAS_P[l.lista]||"")}</td><td class="sm">${esc(l.mun)}</td><td class="sm" style="white-space:nowrap">${esc(l.emp)}</td><td>${l.prio?`<span class="prio">${esc(l.prio)} ${l.score}</span>`:""}${l.ole?` <span class="muted sm">O${l.ole}</span>`:""}</td>
     <td>${chipP(l.estado)}</td><td class="sm">${esc(nombreP(l.resp))}</td><td class="sm" style="white-space:nowrap">${l.ult?cdot(l.ult.c)+" "+sdate(l.ult.d):""}</td><td class="sm" style="white-space:nowrap;${l.prox&&l.prox<hoyP()&&!TERMP.has(l.estado)?"color:var(--bad);font-weight:600":""}">${sdate(l.prox)}</td></tr>`).join("")||`<tr><td colspan="10" class="empty">Ninguna empresa coincide con estos filtros.</td></tr>`}</table>
    <div class="row" style="justify-content:flex-end;margin-top:10px"><span class="muted sm">Página ${PR.page+1} de ${fmt(pages)}</span><button class="btn sm" data-ppg="-1" ${PR.page?"":"disabled"}>Anterior</button><button class="btn sm" data-ppg="1" ${PR.page<pages-1?"":"disabled"}>Siguiente</button></div></div>`}`;
+}
+/* ---------- Seguimiento semanal (v1.29): solo administración y dirección ---------- */
+const puedeSegP=()=>S.owner||["admin","direccion"].includes(S.rol);
+const lunesP=n=>{const t=hoyP(),wd=(new Date(t+"T12:00:00Z").getUTCDay()+6)%7;return addD(t,-wd-7*n)};
+function pSeguimiento(){
+  const ms=miembrosP().filter(m=>m.frio||+m.meta>=10);const who=PR.segW||ms[0]?.id||"";const lun=PR.segL||lunesP(1);
+  const D=who?pload(`seg:${who}:${lun}`,()=>datosSemanaP(sb,who,lun,{meta:metaDiaP(who),nombre:nombreP(who)})):null;
+  const sems=[...Array(10)].map((_,i)=>lunesP(i+1));
+  const W=D?.esta,pc=(a,b)=>b?Math.round(100*a/b):0;
+  return `<div class="row" style="margin-bottom:14px"><select class="f" data-segw>${ms.map(m=>`<option value="${esc(m.id)}" ${m.id===who?"selected":""}>${esc(m.nombre)}</option>`).join("")}</select>
+   <select class="f" data-segl>${sems.map(l=>`<option value="${l}" ${l===lun?"selected":""}>Semana del ${sdate(l)} al ${sdate(addD(l,6))}</option>`).join("")}</select>
+   <button class="btn pri" data-pa="segPdf" ${D?"":"disabled"}>Descargar PDF</button><span class="muted sm">Visible solo para administración y dirección.</span></div>
+  ${D===undefined?`<div class="panel empty">Calculando la semana…</div>`:!D?`<div class="panel empty">No se pudo cargar. Comprueba tu conexión.</div>`:`
+  <div class="kpis"><div class="kpi"><i class="ink" style="background:var(--c)"></i><div class="v">${W.empresas}<span style="font-size:16px;color:var(--muted)">/${D.meta_dia*5}</span></div><div class="l">empresas · ${pc(W.empresas,D.meta_dia*5)}% de la meta</div></div>
+   <div class="kpi"><i class="ink" style="background:var(--k)"></i><div class="v">${W.llamadas}</div><div class="l">llamadas · ${pc(W.llamadas_contestadas,W.llamadas)}% contestadas</div></div>
+   <div class="kpi"><i class="ink" style="background:var(--ok)"></i><div class="v">${W.positivas}</div><div class="l">respuestas positivas · ${D.proceso.length} en proceso</div></div>
+   <div class="kpi"><i class="ink" style="background:var(--m)"></i><div class="v" style="color:var(--bad)">${D.vencidos.total}</div><div class="l">seguimientos vencidos</div></div></div>
+  <div class="grid g3" style="margin-top:16px">
+   <div class="panel"><h2>En proceso</h2><table class="tbl">${D.proceso.map(p=>`<tr><td>${esc(p.empresa)}<div class="muted sm">${esc(ETP[p.estado]||p.estado)}</div></td><td class="sm" style="white-space:nowrap;${!p.prox||p.prox<hoyP()?"color:var(--bad);font-weight:600":""}">${p.prox?sdate(p.prox):"sin fecha"}</td></tr>`).join("")||`<tr><td class="muted">Ninguna</td></tr>`}</table></div>
+   <div class="panel"><h2>Objeciones</h2><table class="tbl">${D.objeciones.slice().sort((a,b)=>b.n-a.n).map(o=>`<tr><td>${esc(o.nombre)}</td><td class="b" style="text-align:right">${o.n}</td></tr>`).join("")||`<tr><td class="muted">Sin objeciones registradas</td></tr>`}</table></div>
+   <div class="panel" style="background:#FFF4C2;border-color:#F0DC8A;color:#16263D"><h2>Preguntas para la llamada</h2><ol style="margin:0;padding-left:20px">${preguntasSeguimientoP(D).map(q=>`<li style="margin:6px 0">${esc(q)}</li>`).join("")}</ol></div>
+  </div>`}`;
 }
 /* ---------- Resultados ---------- */
 function rangoP(k){const t=hoyP(),d=new Date(t+"T12:00:00Z"),wd=(d.getUTCDay()+6)%7;
@@ -1862,6 +1886,7 @@ Object.assign(A,{
   try{const l=await rpc("prosp_nueva",{p:{empresa:e,tel:val(L,"#pn_t"),email:val(L,"#pn_m"),mun:val(L,"#pn_mu"),lista:val(L,"#pn_l"),notas:val(L,"#pn_n"),contacto:{contacto:val(L,"#pn_c"),cargo:val(L,"#pn_ca")}}});pflush();openProsp(l.id)}catch(e){}},
  async tarea(){const txt=($("#pt_txt").value||"").trim();if(!txt){toast("Escribe la tarea");return}const k={texto:txt,persona:$("#pt_who").value,fecha:$("#pt_fe").value||hoyP(),hecha:false,por:S.me.id,creada:Date.now()};
   if(await save("tareas/"+uid(),k,k.persona===S.me.id?"Tarea añadida":"Tarea asignada a "+nombreP(k.persona)))render()},
+ async segPdf(){const who=PR.segW||miembrosP().filter(m=>m.frio||+m.meta>=10)[0]?.id,lun=PR.segL||lunesP(1),D=PR.cache[`seg:${who}:${lun}`];if(!D)return;try{const d=pdfSeguimientoP(window.jspdf.jsPDF,D,await logoWeb()||LOGO("oa"));savePdf(d,`Seguimiento_${D.nombre.replace(/\s+/g,"_")}_${lun}.pdf`)}catch(e){console.error(e);toast("No se pudo generar el PDF")}},
  async informe(){const [a,b]=rangoP(PR.dashP),R=PR.cache[`res:${a}:${b}:${PR.dashW}`];if(!R)return;toast("Preparando el informe…");try{await pdfInformeP(R,a,b)}catch(e){console.error(e);toast("No se pudo generar el informe")}},
  async guardarEquipo(){const m={...(crmCfg().miembros||{})};document.querySelectorAll("[data-pm]").forEach(el=>{const id=el.dataset.pm,k=el.dataset.k;m[id]=m[id]||{meta:0,calientes:5,frio:false};m[id][k]=el.type==="checkbox"?el.checked:el.tagName==="SELECT"?el.value:+el.value||0});
   Object.keys(m).forEach(id=>{if(m[id].activo===false&&!m[id].meta&&!m[id].frio)delete m[id]});await save("config/crm",{...crmCfg(),miembros:m},"Equipo guardado")},
@@ -1884,7 +1909,7 @@ Object.assign(A,{
 function rutinasDraft(){const r=JSON.parse(JSON.stringify(crmCfg().rutinas||[]));document.querySelectorAll("[data-prp]").forEach(s=>r[+s.dataset.prp].persona=s.value);document.querySelectorAll("[data-prt]").forEach(s=>r[+s.dataset.prt].texto=s.value);
   if(document.querySelector("[data-prd]")){r.forEach(x=>x.dias=[]);document.querySelectorAll("[data-prd]").forEach(c=>{if(c.checked)r[+c.dataset.prd].dias.push(+c.value)})}return r}
 function bindProsp(m){
-  m.querySelectorAll("[data-ptab]").forEach(b=>b.onclick=()=>{PR.tab=b.dataset.ptab;pflush({hoy:"hoy",empresas:"list",resultados:"res",equipo:"x"}[PR.tab],"cola");render()});
+  m.querySelectorAll("[data-ptab]").forEach(b=>b.onclick=()=>{PR.tab=b.dataset.ptab;pflush({hoy:"hoy",empresas:"list",resultados:"res",seguimiento:"seg",equipo:"x"}[PR.tab],"cola");render()});
   m.querySelectorAll("[data-pop]").forEach(x=>x.onclick=e=>{e.stopPropagation();openProsp(x.dataset.pop,x.dataset.pfocus==="1")});
   m.querySelectorAll("[data-pf]").forEach(s=>s.onchange=()=>{PR.f={...PR.f,[s.dataset.pf]:s.value};PR.page=0;PR.sel.clear();render()});
   const q=m.querySelector("[data-pq]");if(q){let t;q.oninput=()=>{clearTimeout(t);t=setTimeout(()=>{PR.f={...PR.f,q:q.value};PR.page=0;render();const n=$("#main [data-pq]");if(n){n.focus();n.setSelectionRange(n.value.length,n.value.length)}},350)}}
@@ -1895,6 +1920,8 @@ function bindProsp(m){
   const pc=m.querySelector("[data-pcola]");if(pc)pc.onchange=()=>{PR.cola=pc.value;try{localStorage.setItem("oa_cola",PR.cola)}catch(e){}render()};
   m.querySelectorAll("[data-pdp]").forEach(b=>b.onclick=()=>{PR.dashP=b.dataset.pdp;render()});
   const dw=m.querySelector("[data-pdw]");if(dw)dw.onchange=()=>{PR.dashW=dw.value;render()};
+  const sw=m.querySelector("[data-segw]");if(sw)sw.onchange=()=>{PR.segW=sw.value;render()};
+  const sl=m.querySelector("[data-segl]");if(sl)sl.onchange=()=>{PR.segL=sl.value;render()};
   m.querySelectorAll("[data-pchk]").forEach(c=>c.onchange=async()=>{const [k,id]=c.dataset.pchk.split(/:(.*)/);const t=hoyP();
     if(k==="r"){const h={...((S.crmHechos||{})[S.me.id]||{}),[id]:c.checked};S.crmHechos={...(S.crmHechos||{}),[S.me.id]:h};await upd("crm_hechos/"+t,{[S.me.id]:h})}
     else await upd("tareas/"+id,{hecha:c.checked,hechaEl:c.checked?t:""});if(c.checked)toast("Hecho");render()});
