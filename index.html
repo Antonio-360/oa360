@@ -11,6 +11,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="config.js"></script>
 <script src="logos.js"></script>
+<script src="informe-comercial.js"></script>
 <style>
 :root{
   --navy:#16263D;--navy2:#1F3350;--blue:#1B5E96;--teal:#3AAFC9;
@@ -163,7 +164,7 @@ canvas.sig{width:100%;height:170px;background:#fff;border:1px dashed var(--muted
 <body>
 <div class="app" id="app">
   <aside>
-    <div class="brand"><div class="iso"><i style="background:var(--c)"></i><i style="background:var(--m)"></i><i style="background:var(--y)"></i><i style="background:#000;outline:1px solid #2A3E5C"></i></div><div><b>OA 360</b><small>Office Automation · <span title="Versión del sistema">v1.27 · 1 dic</span></small></div></div>
+    <div class="brand"><div class="iso"><i style="background:var(--c)"></i><i style="background:var(--m)"></i><i style="background:var(--y)"></i><i style="background:#000;outline:1px solid #2A3E5C"></i></div><div><b>OA 360</b><small>Office Automation · <span title="Versión del sistema">v1.28 · 10 dic</span></small></div></div>
     <nav id="nav"></nav>
     <div class="who" id="who">Conectando…</div>
   </aside>
@@ -1861,7 +1862,7 @@ Object.assign(A,{
   try{const l=await rpc("prosp_nueva",{p:{empresa:e,tel:val(L,"#pn_t"),email:val(L,"#pn_m"),mun:val(L,"#pn_mu"),lista:val(L,"#pn_l"),notas:val(L,"#pn_n"),contacto:{contacto:val(L,"#pn_c"),cargo:val(L,"#pn_ca")}}});pflush();openProsp(l.id)}catch(e){}},
  async tarea(){const txt=($("#pt_txt").value||"").trim();if(!txt){toast("Escribe la tarea");return}const k={texto:txt,persona:$("#pt_who").value,fecha:$("#pt_fe").value||hoyP(),hecha:false,por:S.me.id,creada:Date.now()};
   if(await save("tareas/"+uid(),k,k.persona===S.me.id?"Tarea añadida":"Tarea asignada a "+nombreP(k.persona)))render()},
- async informe(){const [a,b]=rangoP(PR.dashP),R=PR.cache[`res:${a}:${b}:${PR.dashW}`];if(R)pdfInformeP(R,a,b)},
+ async informe(){const [a,b]=rangoP(PR.dashP),R=PR.cache[`res:${a}:${b}:${PR.dashW}`];if(!R)return;toast("Preparando el informe…");try{await pdfInformeP(R,a,b)}catch(e){console.error(e);toast("No se pudo generar el informe")}},
  async guardarEquipo(){const m={...(crmCfg().miembros||{})};document.querySelectorAll("[data-pm]").forEach(el=>{const id=el.dataset.pm,k=el.dataset.k;m[id]=m[id]||{meta:0,calientes:5,frio:false};m[id][k]=el.type==="checkbox"?el.checked:el.tagName==="SELECT"?el.value:+el.value||0});
   Object.keys(m).forEach(id=>{if(m[id].activo===false&&!m[id].meta&&!m[id].frio)delete m[id]});await save("config/crm",{...crmCfg(),miembros:m},"Equipo guardado")},
  async guardarMetas(){const g={};document.querySelectorAll("[data-pmeta]").forEach(el=>g[el.dataset.pmeta]=+el.value||0);await save("config/crm",{...crmCfg(),metas:g},"Metas guardadas")},
@@ -1901,16 +1902,31 @@ function bindProsp(m){
   m.querySelectorAll("[data-prx]").forEach(b=>b.onclick=()=>{const r=rutinasDraft();r.splice(+b.dataset.prx,1);save("config/crm",{...crmCfg(),rutinas:r},"Rutina quitada")});
   m.querySelectorAll("[data-pa]").forEach(b=>b.onclick=()=>A[b.dataset.pa]&&A[b.dataset.pa](b.dataset.id,m));
 }
-function pdfInformeP(R,a,b){
-  const {jsPDF}=window.jspdf;const d=new jsPDF({unit:"mm",format:"letter"});const E=R.embudo||{},M=metasP();
-  if(LOGO("oa"))d.addImage(LOGO("oa"),"JPEG",14,12,52,11.2);d.setTextColor(...NAVY);d.setFont("helvetica","bold");d.setFontSize(15);d.text("Informe comercial",202,18,{align:"right"});
-  d.setFont("helvetica","normal");d.setFontSize(9.5);d.text(`Del ${sdate(a)} al ${sdate(b)} ${b.slice(0,4)}${PR.dashW?" · "+nombreP(PR.dashW):" · todo el equipo"}`,202,24,{align:"right"});
-  let y=34;const kp=[["Empresas contactadas",R.contactadas],["Contactos uno a uno",R.uno_a_uno],["Envíos de campaña",R.masivos],["Respuestas positivas",E.conversacion||0],["Clientes nuevos",E.ganado||0],["Seguimientos vencidos",R.vencidos]];
-  kp.forEach(([k,v],i)=>{const x=14+(i%3)*63,yy=y+Math.floor(i/3)*20;d.setFillColor(...BAR);d.roundedRect(x,yy,60,17,2,2,"F");d.setFont("helvetica","bold");d.setFontSize(15);d.text(fmt(v),x+4,yy+8);d.setFont("helvetica","normal");d.setFontSize(8);d.text(k,x+4,yy+13.5)});
-  y+=46;cell(d,14,y,188,6,"Embudo",{fill:BAR,b:1,a:"c"});y+=6;PIPEP.forEach(s=>{cell(d,14,y,90,6,FUNP[s]);cell(d,104,y,49,6,fmt(E[s]||0),{a:"c"});cell(d,153,y,49,6,"meta mensual "+fmt(M[s]),{a:"c",s:7.5});y+=6});
-  y+=6;cell(d,14,y,188,6,"Canales",{fill:BAR,b:1,a:"c"});y+=6;Object.entries(R.canales||{}).forEach(([c,v])=>{cell(d,14,y,90,6,(CANP[c]||[,c])[1]);cell(d,104,y,49,6,fmt(v.n)+" contactos",{a:"c"});cell(d,153,y,49,6,fmt(v.pos)+" positivas",{a:"c"});y+=6});
-  y+=6;cell(d,14,y,188,6,"Equipo",{fill:BAR,b:1,a:"c"});y+=6;Object.entries(R.equipo||{}).forEach(([p,v])=>{cell(d,14,y,90,6,nombreP(p));cell(d,104,y,32,6,fmt(v.n)+" contactos",{a:"c",s:7.5});cell(d,136,y,33,6,fmt(v.emp)+" empresas",{a:"c",s:7.5});cell(d,169,y,33,6,fmt(v.pos)+" positivas",{a:"c",s:7.5});y+=6});
-  d.setFontSize(7.5);d.setTextColor(90);d.text("OA 360 · Office Automation · generado el "+fFecha(Date.now()),108,268,{align:"center"});savePdf(d,`Informe_comercial_${a}_${b}.pdf`)}
+/* Informe comercial gráfico (v1.28). El dibujo está en informe-comercial.js; aquí se juntan los datos. */
+let LOGO_WEB=null;
+async function logoWeb(){if(LOGO_WEB)return LOGO_WEB;try{const b=await (await fetch("office-automation-logo.png")).blob();LOGO_WEB=await new Promise((ok,ko)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=ko;r.readAsDataURL(b)})}catch(e){LOGO_WEB=null}return LOGO_WEB}
+async function todasP(q){let out=[],from=0;for(;;){const {data,error}=await q().range(from,from+999);if(error)throw error;out=out.concat(data);if(data.length<1000||out.length>=20000)break;from+=1000}return out}
+async function extrasInformeP(a,b,who){
+  const t=hoyP(),ini=a+"T06:00:00Z",fin=addD(b,1)+"T06:00:00Z";
+  // contactos uno a uno del periodo → última anotación por empresa
+  const acts=await todasP(()=>{let q=sb.from("prospecto_acts").select("prospecto_id,fecha,canal,resultado,nota").gte("fecha",ini).lt("fecha",fin).eq("masivo",false).neq("resultado","nota").order("fecha",{ascending:true});return who?q.eq("persona",who):q});
+  const ult=new Map(),cuenta=new Map();acts.forEach(x=>{ult.set(x.prospecto_id,x);cuenta.set(x.prospecto_id,(cuenta.get(x.prospecto_id)||0)+1)});
+  const ids=[...ult.keys()],P=new Map();
+  for(let i=0;i<ids.length;i+=150){const {data,error}=await sb.from("prospectos").select("id,empresa,mun,estado,prox").in("id",ids.slice(i,i+150));if(error)throw error;data.forEach(x=>P.set(x.id,x))}
+  const loc=f=>new Date(new Date(f).getTime()+TZ).toISOString().slice(0,16);
+  const empresas=ids.map(id=>{const x=ult.get(id),p=P.get(id)||{};return{empresa:p.empresa||"(sin nombre)",mun:p.mun||"",estado:p.estado||"contactado",d:loc(x.fecha),c:x.canal,r:x.resultado,nota:x.nota||"",prox:p.prox||"",n:cuenta.get(id),vencido:!!(p.prox&&p.prox<t&&!["ganado","perdido","descartado"].includes(p.estado))}});
+  // seguimientos vencidos: antigüedad y los más atrasados
+  const venc=await todasP(()=>{let q=sb.from("prospectos").select("empresa,prox").lt("prox",t).not("estado","in","(ganado,perdido,descartado)").order("prox",{ascending:true});return who?q.eq("resp",who):q});
+  const dd=s=>Math.round((new Date(t+"T12:00:00Z")-new Date(s+"T12:00:00Z"))/864e5);
+  const vencidosEdad={"1-3":0,"4-7":0,"8+":0};venc.forEach(v=>{const n=dd(v.prox);vencidosEdad[n<=3?"1-3":n<=7?"4-7":"8+"]++});
+  return{empresas,vencidosEdad,vencidosTop:venc.slice(0,6).map(v=>({empresa:v.empresa,prox:v.prox,dias:dd(v.prox)}))};
+}
+async function pdfInformeP(R,a,b){
+  const who=PR.dashW;let extra={};
+  try{extra=await extrasInformeP(a,b,who)}catch(e){console.error(e);toast("Sin detalle de empresas: se genera el resumen")}
+  const datos={...R,...extra,desde:a,hasta:b,hoy:hoyP(),persona:who?nombreP(who):"",metas:metasP(),embudo:R.embudo||{},canales:R.canales||{},dias:(R.dias||[]).map(x=>({...x,d:String(x.d).slice(0,10)}))};
+  const d=informeComercialPDF(window.jspdf.jsPDF,datos,await logoWeb()||LOGO("oa"));
+  savePdf(d,`Informe_comercial_${who?nombreP(who).replace(/\s+/g,"_")+"_":""}${a}_${b}.pdf`)}
 
 /* ===================== venta de seminuevos y refacciones ===================== */
 const V_TIPOS=["Impresora","Multifuncional","Computadora","Laptop","Monitor","Tóner","Refacción","Otro"];
