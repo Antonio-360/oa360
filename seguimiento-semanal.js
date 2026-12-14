@@ -95,6 +95,8 @@
   // Lectura automática: 4 frases como máximo, de lo más importante a lo menos
   function lectura(D) {
     const W = D.esta, A = D.anterior, meta = D.meta_dia * 5, nd = Object.keys(W.por_dia).length, out = [];
+    const gan = [...new Set((D.positivas || []).filter(p => p.resultado === "ganado").map(p => p.empresa))];
+    if (gan.length) out.push(`Cerró ${gan.length} cliente${gan.length > 1 ? "s" : ""} nuevo${gan.length > 1 ? "s" : ""}: ${gan.join(", ")}. Reconocerlo y repasar qué funcionó para repetirlo.`);
     const cs = Object.entries(W.canales), vol = cs.slice().sort((a, b) => b[1].n - a[1].n)[0], best = cs.filter(c => c[1].n >= 5).sort((a, b) => b[1].pos / b[1].n - a[1].pos / a[1].n)[0];
     const NC = { telefono: "el teléfono", whatsapp: "WhatsApp", email: "el correo", visita: "las visitas" };
     let a = `Actividad al ${pct(W.empresas, meta)}% de la meta (${W.empresas} de ${meta})`;
@@ -104,12 +106,12 @@
     if (best && vol && best[0] !== vol[0]) out.push(`${NC[best[0]] || best[0]} convierte ${pct(best[1].pos, best[1].n)}% y ${NC[vol[0]] || vol[0]} ${pct(vol[1].pos, vol[1].n)}%, pero usa más ${NC[vol[0]] || vol[0]}: mover volumen al canal que funciona.`.replace(/^./, c => c.toUpperCase()));
     else if (W.llamadas) out.push(`De ${W.llamadas} llamadas contestaron ${pct(W.llamadas_contestadas, W.llamadas)}% y ${W.positivas} terminaron en respuesta positiva.`);
     const pv = D.proceso.filter(p => !p.prox || p.prox < D.generado).length;
+    const V = D.vencidos;
+    if (pv) out.push(`${pv === D.proceso.length ? `Sus ${pv}` : `${pv} de sus ${D.proceso.length}`} empresas en proceso tienen el seguimiento vencido o sin fecha: es lo primero que hay que atender.${V.total ? ` Además, ${V.total} vencidos en total (${V.edad["8+"]} de más de 8 días).` : ""}`);
+    else if (V.total) out.push(`${V.total} seguimientos vencidos, ${V.edad["8+"]} de más de 8 días: conviene limpiar (descartar o reprogramar) antes de llamar a nuevas.`);
     const ob = D.objeciones.slice().sort((x, y) => y.n - x.n)[0], nob = D.objeciones.reduce((t, o) => t + o.n, 0);
     if (ob && nob >= 4) out.push(`La objeción que más frena es «${ob.nombre.toLowerCase()}» (${ob.n} de ${nob}).${D.cartas.enviadas ? ` ${D.cartas.enviadas - D.cartas.con_seguimiento} de ${D.cartas.enviadas} cartas enviadas no tuvieron seguimiento.` : ""}`);
     else if (W.contactos && nob < 3) out.push(`Casi no anota por qué no avanzan las empresas: sin esas notas no se pueden trabajar las objeciones.`);
-    const V = D.vencidos;
-    if (pv) out.push(`${pv} de sus ${D.proceso.length} empresas en proceso tienen el seguimiento vencido o sin fecha: es lo primero que hay que atender.${V.total ? ` Además, ${V.total} vencidos en total (${V.edad["8+"]} de más de 8 días).` : ""}`);
-    else if (V.total) out.push(`${V.total} seguimientos vencidos, ${V.edad["8+"]} de más de 8 días: conviene limpiar (descartar o reprogramar) antes de llamar a nuevas.`);
     if (out.length < 4 && D.proceso.length && !pv) out.push(`${D.proceso.length} empresas en proceso, todas con fecha de seguimiento.`);
     return out.slice(0, 4);
   }
