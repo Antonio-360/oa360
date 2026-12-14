@@ -165,7 +165,7 @@ canvas.sig{width:100%;height:170px;background:#fff;border:1px dashed var(--muted
 <body>
 <div class="app" id="app">
   <aside>
-    <div class="brand"><div class="iso"><i style="background:var(--c)"></i><i style="background:var(--m)"></i><i style="background:var(--y)"></i><i style="background:#000;outline:1px solid #2A3E5C"></i></div><div><b>OA 360</b><small>Office Automation · <span title="Versión del sistema">v1.32 · 14 dic</span></small></div></div>
+    <div class="brand"><div class="iso"><i style="background:var(--c)"></i><i style="background:var(--m)"></i><i style="background:var(--y)"></i><i style="background:#000;outline:1px solid #2A3E5C"></i></div><div><b>OA 360</b><small>Office Automation · <span title="Versión del sistema">v1.33 · 15 dic</span></small></div></div>
     <nav id="nav"></nav>
     <div class="who" id="who">Conectando…</div>
   </aside>
@@ -697,9 +697,10 @@ function vConfig(){
 }
 
 /* ===================== fichas (drawer) ===================== */
-function drawer(html,onBind){const L=$("#layer");L.innerHTML=`<div class="ov" data-ovl><div class="dr" role="dialog" aria-modal="true">${html}</div></div>`;onBind&&onBind(L);L.querySelector("[data-ovl]").addEventListener("click",e=>{if(e.target.dataset.ovl!==undefined||e.target.closest("[data-close]"))closeDr()})}
+function drawer(html,onBind){const L=$("#layer");L.innerHTML=`<div class="ov" data-ovl><div class="dr" role="dialog" aria-modal="true">${html}</div></div>`;onBind&&onBind(L);const ov=L.querySelector("[data-ovl]");ov.addEventListener("input",()=>{ov.dataset.dirty="1"});ov.addEventListener("click",e=>{if(e.target.closest("[data-close]"))closeDr();else if(e.target.dataset.ovl!==undefined)salirDr()})}
+function salirDr(){const ov=document.querySelector("#layer [data-ovl]");if(!ov)return;const nota=ov.querySelector("#pd_nota");const sucio=ov.dataset.dirty||(nota&&nota.value.trim());if(sucio&&!confirm("Tienes cambios sin guardar. ¿Cerrar de todas formas?"))return;closeDr()}
 function closeDr(){$("#layer").innerHTML="";S.openTicket=null}
-document.addEventListener("keydown",e=>{if(e.key==="Escape")closeDr()});
+document.addEventListener("keydown",e=>{if(e.key==="Escape")salirDr()});
 function sparkBars(e){const ms=mesesTodos();const mx=Math.max(1,...ms.map(m=>totalMes(e,m)));return `<div class="bars" style="height:140px">${ms.map(m=>{const v=(e.lect||{})[m]||{};return `<div class="bw" title="${mlabel(m)}: ${fmt(v.bn)} B/N · ${fmt(v.color)} color"><div class="st" style="height:${Math.round(100*((v.bn||0)+(v.color||0))/mx)}%"><div style="flex:${v.bn||0};background:var(--navy2);min-height:1px"></div><div style="flex:${v.color||0};background:var(--m)"></div></div><small>${mlabel(m).slice(0,3)}</small></div>`}).join("")}</div>`}
 const DOCS_CLI=["Acta constitutiva","Comprobante de domicilio","Identificación del representante legal","Poder del representante legal","Constancia de situación fiscal actualizada"];
 const ALTA_PASOS=[["acepta","Correo de aceptación de la propuesta","Comercial"],["docs","Documentos completos","Madelein"],["contrato","Contrato firmado","Comercial"],["entrega","Entrega programada (logística y datos del cliente)","Madelein"],["instala","Equipos instalados","Lalo y técnicos"],["config","Software, usuarios y contraseñas configurados","Mauricio"]];
