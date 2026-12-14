@@ -165,7 +165,7 @@ canvas.sig{width:100%;height:170px;background:#fff;border:1px dashed var(--muted
 <body>
 <div class="app" id="app">
   <aside>
-    <div class="brand"><div class="iso"><i style="background:var(--c)"></i><i style="background:var(--m)"></i><i style="background:var(--y)"></i><i style="background:#000;outline:1px solid #2A3E5C"></i></div><div><b>OA 360</b><small>Office Automation · <span title="Versión del sistema">v1.31 · 14 dic</span></small></div></div>
+    <div class="brand"><div class="iso"><i style="background:var(--c)"></i><i style="background:var(--m)"></i><i style="background:var(--y)"></i><i style="background:#000;outline:1px solid #2A3E5C"></i></div><div><b>OA 360</b><small>Office Automation · <span title="Versión del sistema">v1.32 · 14 dic</span></small></div></div>
     <nav id="nav"></nav>
     <div class="who" id="who">Conectando…</div>
   </aside>
@@ -1494,7 +1494,7 @@ const A={
   if(o0)base.resp=o0.resp||d.resp;
   const ev=[];if(!o0)ev.push(hEv("Oportunidad creada"+(d.notas?": "+d.notas:"")));else{if(o0.etapa!==d.etapa)ev.push(hEv("Etapa: "+etN(o0.etapa)+" → "+etN(d.etapa)));if((o0.prox||null)!==d.prox)ev.push(hEv("Próximo seguimiento: "+(d.prox?fd(d.prox):"sin fecha")));if((+o0.valor||0)!==d.valor)ev.push(hEv("Valor mensual: "+money(d.valor)));if((o0.notas||"")!==d.notas)ev.push(hEv("Notas generales editadas"))}
   base.hist=[...(o0?.hist||[]),...ev].slice(-300);if(ev.length&&o0)base.mov=Date.now();
-  const nid=id||uid();if(await save("oportunidades/"+nid,base,"Oportunidad guardada")){S.opps.set(nid,{...base,_id:nid});o0?oppForm(nid):closeDr()}},
+  const nid=id||uid();if(await save("oportunidades/"+nid,base,"Oportunidad guardada")){S.opps.set(nid,{...base,_id:nid});render();o0?oppForm(nid):closeDr()}},
  async oppAvance(id,L){const o=S.opps.get(id);if(!o)return;const txt=val(L,"#oa_t"),c=val(L,"#oa_c"),et=val(L,"#oa_e"),pr=val(L,"#oa_p");if(!txt){toast("Escribe qué pasó");return}
   const prox=pr?new Date(pr+"T12:00:00").getTime():null;const e={t:Date.now(),por:S.me?.id||"",c,txt};const ex=[];if(et)ex.push("Etapa: "+etN(o.etapa)+" → "+etN(et));if((o.prox||null)!==prox)ex.push("Próximo seguimiento: "+(prox?fd(prox):"sin fecha"));if(ex.length)e.ev=ex.join(" · ");
   const ch={hist:[...(o.hist||[]),e].slice(-300),mov:Date.now(),prox};if(et)ch.etapa=et;
