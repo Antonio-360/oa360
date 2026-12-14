@@ -165,7 +165,7 @@ canvas.sig{width:100%;height:170px;background:#fff;border:1px dashed var(--muted
 <body>
 <div class="app" id="app">
   <aside>
-    <div class="brand"><div class="iso"><i style="background:var(--c)"></i><i style="background:var(--m)"></i><i style="background:var(--y)"></i><i style="background:#000;outline:1px solid #2A3E5C"></i></div><div><b>OA 360</b><small>Office Automation · <span title="Versión del sistema">v1.30 · 10 dic</span></small></div></div>
+    <div class="brand"><div class="iso"><i style="background:var(--c)"></i><i style="background:var(--m)"></i><i style="background:var(--y)"></i><i style="background:#000;outline:1px solid #2A3E5C"></i></div><div><b>OA 360</b><small>Office Automation · <span title="Versión del sistema">v1.31 · 14 dic</span></small></div></div>
     <nav id="nav"></nav>
     <div class="who" id="who">Conectando…</div>
   </aside>
@@ -1598,7 +1598,7 @@ const ETAPAS_P=[["nuevo","Sin contactar"],["contactado","Contactado"],["conversa
 const ETP=Object.fromEntries(ETAPAS_P);
 const RANKP={nuevo:0,contactado:1,conversacion:2,diagnostico:3,propuesta:4,ganado:5};
 const PIPEP=["contactado","conversacion","diagnostico","propuesta","ganado"];
-const FUNP={contactado:"Contactadas",conversacion:"Conversaciones",diagnostico:"Diagnósticos",propuesta:"Propuestas",ganado:"Clientes nuevos"};
+const FUNP={contactado:"Contactadas",conversacion:"Interesadas",diagnostico:"Citas / diagnósticos",propuesta:"Cotizadas",ganado:"Clientes nuevos"};
 const TERMP=new Set(["ganado","perdido","descartado"]);
 const CANALES_P=[["telefono","Teléfono","#eb6834"],["whatsapp","WhatsApp","#1baf7a"],["email","Correo","#2a78d6"],["visita","Visita","#eda100"],["linkedin","LinkedIn","#e87ba4"],["otro","Otro","#4a3aa7"]];
 const CANP=Object.fromEntries(CANALES_P.map(c=>[c[0],c]));
@@ -1727,7 +1727,7 @@ function pSeguimiento(){
   ${D===undefined?`<div class="panel empty">Calculando la semana…</div>`:!D?`<div class="panel empty">No se pudo cargar. Comprueba tu conexión.</div>`:`
   <div class="kpis"><div class="kpi"><i class="ink" style="background:var(--c)"></i><div class="v">${W.empresas}<span style="font-size:16px;color:var(--muted)">/${D.meta_dia*5}</span></div><div class="l">empresas · ${pc(W.empresas,D.meta_dia*5)}% de la meta</div></div>
    <div class="kpi"><i class="ink" style="background:var(--k)"></i><div class="v">${W.llamadas}</div><div class="l">llamadas · ${pc(W.llamadas_contestadas,W.llamadas)}% contestadas</div></div>
-   <div class="kpi"><i class="ink" style="background:var(--ok)"></i><div class="v">${W.positivas}</div><div class="l">respuestas positivas · ${D.proceso.length} en proceso</div></div>
+   <div class="kpi"><i class="ink" style="background:var(--ok)"></i><div class="v">${W.interesadas}<span style="font-size:16px;color:var(--muted)"> · ${W.cotizadas}</span></div><div class="l">empresas interesadas · cotizadas${W.cerradas?` · ${W.cerradas} cerradas`:""}</div></div>
    <div class="kpi"><i class="ink" style="background:var(--m)"></i><div class="v" style="color:var(--bad)">${D.vencidos.total}</div><div class="l">seguimientos vencidos</div></div></div>
   <div class="panel" style="margin-top:16px;border-left:4px solid var(--c)"><h2>Lectura</h2><ul style="margin:0;padding-left:18px">${lecturaSeguimientoP(D).map(t=>`<li style="margin:5px 0">${esc(t)}</li>`).join("")}</ul></div>
   <div class="grid g3" style="margin-top:16px">
@@ -1745,7 +1745,7 @@ function pResultados(){
   const head=`<div class="row" style="justify-content:space-between;margin-bottom:12px"><div class="row">${[["hoy","Hoy"],["semana","Esta semana"],["semana_ant","Semana pasada"],["mes","Este mes"],["30","Últimos 30 días"],["todo","Todo"]].map(([k,l])=>`<button class="btn sm ${PR.dashP===k?"pri":""}" data-pdp="${k}">${l}</button>`).join("")}</div>
    <div class="row"><select class="f" data-pdw><option value="">Todo el equipo</option>${personasP().map(m=>`<option value="${esc(m.id)}" ${m.id===who?"selected":""}>${esc(m.nombre)}</option>`).join("")}</select><button class="btn sm" data-pa="informe" ${R?"":"disabled"}>Informe PDF</button></div></div>`;
   if(R===undefined)return head+`<div class="panel empty">Calculando…</div>`;if(!R)return head+`<div class="panel empty">No se pudo cargar.</div>`;
-  const E=R.embudo||{},pos=E.conversacion||0;const mx=Math.max(1,...PIPEP.map(s=>Math.max(E[s]||0,mes?M[s]:0)));
+  const E=R.embudo||{};const I=pload(`int:${a}:${b}:${who}`,()=>interesP(sb,a,b,who));const ii=I||{interesadas:E.conversacion||0,cotizadas:E.propuesta||0,cerradas:E.ganado||0,canales:{},equipo:{}};const mx=Math.max(1,...PIPEP.map(s=>Math.max(E[s]||0,mes?M[s]:0)));
   const dias=(()=>{const by={};(R.dias||[]).forEach(x=>{(by[x.d]=by[x.d]||{})[x.c]=x.n});const ks=[];let d=b>addD(a,40)?a:a;const start=PR.dashP==="todo"?addD(b,-59):PR.dashP==="hoy"||PR.dashP.startsWith("semana")?addD(b,-13):a;for(let x=start;x<=b&&ks.length<62;x=addD(x,1))ks.push(x);
     const tot=ks.map(k=>Object.values(by[k]||{}).reduce((s,v)=>s+v,0));const m=Math.max(4,...tot);
     return `<div class="pbars">${ks.map((k,i)=>`<div class="pbw" title="${sdate(k)}: ${tot[i]} contactos"><div class="pst" style="height:${Math.round(100*tot[i]/m)}%">${CANALES_P.map(([c,,col])=>(by[k]||{})[c]?`<i style="flex:${by[k][c]};background:${col}"></i>`:"").join("")}</div><small>${i%Math.ceil(ks.length/10)===0?sdate(k):""}</small></div>`).join("")}</div>
@@ -1754,15 +1754,16 @@ function pResultados(){
    <div class="kpi"><i class="ink" style="background:var(--c)"></i><div class="v">${fmt(R.contactadas)}</div><div class="l">empresas contactadas${mes?` · meta ${fmt(M.contactado)}`:""}</div></div>
    <div class="kpi"><i class="ink" style="background:var(--m)"></i><div class="v">${fmt(R.uno_a_uno)}</div><div class="l">contactos uno a uno</div></div>
    <div class="kpi"><i class="ink" style="background:var(--y)"></i><div class="v">${fmt(R.masivos)}</div><div class="l">envíos de campaña</div></div>
-   <div class="kpi"><i class="ink" style="background:var(--k)"></i><div class="v">${fmt(pos)}</div><div class="l">respuestas positivas · ${R.contactadas?Math.round(100*pos/R.contactadas):0}%</div></div>
-   <div class="kpi"><i class="ink" style="background:var(--ok)"></i><div class="v">${fmt(E.ganado||0)}</div><div class="l">clientes nuevos${mes?` · meta ${M.ganado}`:""}</div></div>
+   <div class="kpi"><i class="ink" style="background:var(--k)"></i><div class="v">${fmt(ii.interesadas)}</div><div class="l">empresas interesadas · ${R.contactadas?Math.round(100*ii.interesadas/R.contactadas):0}% de las contactadas</div></div>
+   <div class="kpi"><i class="ink" style="background:var(--y)"></i><div class="v">${fmt(ii.cotizadas)}</div><div class="l">cotizaciones enviadas${mes?` · meta ${M.propuesta}`:""}</div></div>
+   <div class="kpi"><i class="ink" style="background:var(--ok)"></i><div class="v">${fmt(ii.cerradas)}</div><div class="l">clientes cerrados${mes?` · meta ${M.ganado}`:""}</div></div>
    <div class="kpi"><i class="ink" style="background:var(--bad)"></i><div class="v" style="${R.vencidos?"color:var(--bad)":""}">${fmt(R.vencidos)}</div><div class="l">seguimientos vencidos</div></div></div>
   <div class="grid g2" style="margin-top:16px;align-items:start">
    <div class="panel"><h2>Embudo del periodo</h2>${PIPEP.map((s,i)=>`<div class="frow"><span class="sm b">${FUNP[s]}</span><div class="ftr"><div style="width:${100*(E[s]||0)/mx}%;background:var(--blue);opacity:${.45+i*.13}"></div>${mes?`<b style="left:calc(${100*M[s]/mx}% - 1px)"></b>`:""}</div><span class="sm" style="text-align:right">${fmt(E[s]||0)}${mes?`<span class="muted"> / ${fmt(M[s])}</span>`:i?`<span class="muted"> · ${E[PIPEP[i-1]]?Math.round(100*(E[s]||0)/E[PIPEP[i-1]]):0}%</span>`:""}</span></div>`).join("")}</div>
    <div class="panel"><h2>Contactos por día</h2>${dias}</div></div>
   <div class="grid g2" style="margin-top:16px;align-items:start">
-   <div class="panel"><h2>Canales</h2><table class="tbl"><tr><th>Canal</th><th>Contactos</th><th>Positivas</th><th>Tasa</th></tr>${Object.entries(R.canales||{}).sort((x,y)=>y[1].n-x[1].n).map(([c,v])=>`<tr><td>${cdot(c)} ${esc((CANP[c]||[,c])[1])}</td><td>${fmt(v.n)}</td><td>${fmt(v.pos)}</td><td>${v.n?Math.round(100*v.pos/v.n):0}%</td></tr>`).join("")||`<tr><td colspan="4" class="empty">Sin contactos en el periodo.</td></tr>`}</table></div>
-   <div class="panel"><h2>Equipo</h2><table class="tbl"><tr><th>Persona</th><th>Contactos</th><th>Empresas</th><th>Positivas</th></tr>${Object.entries(R.equipo||{}).sort((x,y)=>y[1].n-x[1].n).map(([p,v])=>`<tr><td>${esc(nombreP(p))}</td><td>${fmt(v.n)}</td><td>${fmt(v.emp)}</td><td>${fmt(v.pos)}</td></tr>`).join("")||`<tr><td colspan="4" class="empty">Sin actividad.</td></tr>`}</table></div></div>
+   <div class="panel"><h2>Canales <span class="muted sm">empresas</span></h2><table class="tbl"><tr><th>Canal</th><th>Contactos</th><th>Empresas</th><th>Con interés</th><th>Tasa</th></tr>${Object.entries(R.canales||{}).sort((x,y)=>y[1].n-x[1].n).map(([c,v])=>{const k=ii.canales[c]||{};return `<tr><td>${cdot(c)} ${esc((CANP[c]||[,c])[1])}</td><td>${fmt(v.n)}</td><td>${fmt(k.emp||0)}</td><td>${fmt(k.int||0)}</td><td>${k.emp?Math.round(100*k.int/k.emp):0}%</td></tr>`}).join("")||`<tr><td colspan="5" class="empty">Sin contactos en el periodo.</td></tr>`}</table></div>
+   <div class="panel"><h2>Equipo</h2><table class="tbl"><tr><th>Persona</th><th>Contactos</th><th>Empresas</th><th>Interesadas</th><th>Cotizadas</th></tr>${Object.entries(R.equipo||{}).sort((x,y)=>y[1].n-x[1].n).map(([p,v])=>{const k=ii.equipo[p]||{};return `<tr><td>${esc(nombreP(p))}</td><td>${fmt(v.n)}</td><td>${fmt(v.emp)}</td><td>${fmt(k.int||0)}</td><td>${fmt(k.cot||0)}</td></tr>`}).join("")||`<tr><td colspan="5" class="empty">Sin actividad.</td></tr>`}</table></div></div>
   <div class="grid g2" style="margin-top:16px;align-items:start">
    <div class="panel"><h2>Estado de la base <span class="muted sm">${fmt(R.total)} empresas</span></h2><table class="tbl">${ETAPAS_P.map(([k,l])=>`<tr><td>${chipP(k)}</td><td style="text-align:right">${fmt((R.estados||{})[k]||0)}</td></tr>`).join("")}</table></div>
    <div class="panel"><h2>Avance por oleada y lista <span class="muted sm">contactadas / total</span></h2><table class="tbl">${(R.oleadas||[]).map(o=>`<tr><td>${esc(o.k.startsWith("ole")?"Oleada "+o.k.slice(3):LISTAS_P[o.k]||o.k)}</td><td style="width:45%"><div class="meter" style="margin:0"><i style="width:${o.n?Math.round(100*o.c/o.n):0}%"></i></div></td><td style="text-align:right;white-space:nowrap">${fmt(o.c)} / ${fmt(o.n)}</td></tr>`).join("")}</table></div></div>`;
@@ -1910,7 +1911,7 @@ Object.assign(A,{
 function rutinasDraft(){const r=JSON.parse(JSON.stringify(crmCfg().rutinas||[]));document.querySelectorAll("[data-prp]").forEach(s=>r[+s.dataset.prp].persona=s.value);document.querySelectorAll("[data-prt]").forEach(s=>r[+s.dataset.prt].texto=s.value);
   if(document.querySelector("[data-prd]")){r.forEach(x=>x.dias=[]);document.querySelectorAll("[data-prd]").forEach(c=>{if(c.checked)r[+c.dataset.prd].dias.push(+c.value)})}return r}
 function bindProsp(m){
-  m.querySelectorAll("[data-ptab]").forEach(b=>b.onclick=()=>{PR.tab=b.dataset.ptab;pflush({hoy:"hoy",empresas:"list",resultados:"res",seguimiento:"seg",equipo:"x"}[PR.tab],"cola");render()});
+  m.querySelectorAll("[data-ptab]").forEach(b=>b.onclick=()=>{PR.tab=b.dataset.ptab;pflush({hoy:"hoy",empresas:"list",resultados:"res",seguimiento:"seg",equipo:"x"}[PR.tab],"cola","int");render()});
   m.querySelectorAll("[data-pop]").forEach(x=>x.onclick=e=>{e.stopPropagation();openProsp(x.dataset.pop,x.dataset.pfocus==="1")});
   m.querySelectorAll("[data-pf]").forEach(s=>s.onchange=()=>{PR.f={...PR.f,[s.dataset.pf]:s.value};PR.page=0;PR.sel.clear();render()});
   const q=m.querySelector("[data-pq]");if(q){let t;q.oninput=()=>{clearTimeout(t);t=setTimeout(()=>{PR.f={...PR.f,q:q.value};PR.page=0;render();const n=$("#main [data-pq]");if(n){n.focus();n.setSelectionRange(n.value.length,n.value.length)}},350)}}
@@ -1952,7 +1953,8 @@ async function extrasInformeP(a,b,who){
 async function pdfInformeP(R,a,b){
   const who=PR.dashW;let extra={};
   try{extra=await extrasInformeP(a,b,who)}catch(e){console.error(e);toast("Sin detalle de empresas: se genera el resumen")}
-  const datos={...R,...extra,desde:a,hasta:b,hoy:hoyP(),persona:who?nombreP(who):"",metas:metasP(),embudo:R.embudo||{},canales:R.canales||{},dias:(R.dias||[]).map(x=>({...x,d:String(x.d).slice(0,10)}))};
+  let int=null;try{int=await interesP(sb,a,b,who)}catch(e){console.error(e)}
+  const datos={...R,...extra,interes:int,desde:a,hasta:b,hoy:hoyP(),persona:who?nombreP(who):"",metas:metasP(),embudo:R.embudo||{},canales:R.canales||{},dias:(R.dias||[]).map(x=>({...x,d:String(x.d).slice(0,10)}))};
   const d=informeComercialPDF(window.jspdf.jsPDF,datos,await logoWeb()||LOGO("oa"));
   savePdf(d,`Informe_comercial_${who?nombreP(who).replace(/\s+/g,"_")+"_":""}${a}_${b}.pdf`)}
 

@@ -31,19 +31,34 @@
   function resumen(acts, ini, fin) {
     const a = acts.filter(x => x._d >= ini && x._d <= fin), uno = a.filter(x => !x.masivo);
     const pd = {}, can = {}, res = {}, horas = {};
+    const ce = {}, emp = r => new Set(uno.filter(x => r(x)).map(x => x.prospecto_id)).size;
     uno.forEach(x => {
       (pd[x._d] = pd[x._d] || new Set()).add(x.prospecto_id);
       const c = can[x.canal] = can[x.canal] || { n: 0, pos: 0 }; c.n++; if (POS.has(x.resultado)) c.pos++;
+      const k = ce[x.canal] = ce[x.canal] || { e: new Set(), i: new Set() }; k.e.add(x.prospecto_id); if (POS.has(x.resultado)) k.i.add(x.prospecto_id);
       const h = loc(x.fecha).getUTCHours(); horas[h] = (horas[h] || 0) + 1;
     });
     const tel = uno.filter(x => x.canal === "telefono"); tel.forEach(x => res[x.resultado] = (res[x.resultado] || 0) + 1);
-    return {
+    const r = {
       contactos: uno.length, masivos: a.length - uno.length, empresas: new Set(uno.map(x => x.prospecto_id)).size,
       positivas: uno.filter(x => POS.has(x.resultado)).length,
+      interesadas: emp(x => POS.has(x.resultado)), citas: emp(x => x.resultado === "cita"), cotizadas: emp(x => x.resultado === "propuesta"), cerradas: emp(x => x.resultado === "ganado"),
       por_dia: Object.fromEntries(Object.entries(pd).sort().map(([k, v]) => [k, v.size])), canales: can,
       llamadas: tel.length, llamadas_resultado: res, llamadas_contestadas: tel.filter(x => !["sin_respuesta", "enviado"].includes(x.resultado)).length,
       horas, sin_nota: uno.filter(x => !String(x.nota || "").trim()).length
     };
+    Object.entries(ce).forEach(([k, v]) => { r.canales[k].emp = v.e.size; r.canales[k].int = v.i.size; });
+    return r;
+  }
+
+  // Empresas (no contactos) interesadas, citadas, cotizadas y cerradas en un periodo, con desglose por canal y persona
+  async function interesP(sb, desde, hasta, who) {
+    const acts = await todas(() => { let q = sb.from("prospecto_acts").select("prospecto_id,fecha,canal,resultado,persona,masivo").gte("fecha", utc(desde)).lt("fecha", utc(addD(hasta, 1))).eq("masivo", false).neq("resultado", "nota"); return who ? q.eq("persona", String(who).toLowerCase()) : q; });
+    const set = f => new Set(acts.filter(f).map(x => x.prospecto_id)).size, out = { interesadas: set(x => POS.has(x.resultado)), citas: set(x => x.resultado === "cita"), cotizadas: set(x => x.resultado === "propuesta"), cerradas: set(x => x.resultado === "ganado"), canales: {}, equipo: {} };
+    const grp = (key, k, x) => { const g = out[key][k] = out[key][k] || { e: new Set(), i: new Set(), c: new Set() }; g.e.add(x.prospecto_id); if (POS.has(x.resultado)) g.i.add(x.prospecto_id); if (x.resultado === "propuesta") g.c.add(x.prospecto_id); };
+    acts.forEach(x => { grp("canales", x.canal, x); grp("equipo", x.persona, x); });
+    ["canales", "equipo"].forEach(key => Object.keys(out[key]).forEach(k => { const g = out[key][k]; out[key][k] = { emp: g.e.size, int: g.i.size, cot: g.c.size }; }));
+    return out;
   }
 
   async function datosSemanaP(sb, who, lunes, opt = {}) {
@@ -97,14 +112,14 @@
     const W = D.esta, A = D.anterior, meta = D.meta_dia * 5, nd = Object.keys(W.por_dia).length, out = [];
     const gan = [...new Set((D.positivas || []).filter(p => p.resultado === "ganado").map(p => p.empresa))];
     if (gan.length) out.push(`Cerró ${gan.length} cliente${gan.length > 1 ? "s" : ""} nuevo${gan.length > 1 ? "s" : ""}: ${gan.join(", ")}. Reconocerlo y repasar qué funcionó para repetirlo.`);
-    const cs = Object.entries(W.canales), vol = cs.slice().sort((a, b) => b[1].n - a[1].n)[0], best = cs.filter(c => c[1].n >= 5).sort((a, b) => b[1].pos / b[1].n - a[1].pos / a[1].n)[0];
+    const cs = Object.entries(W.canales), vol = cs.slice().sort((a, b) => b[1].n - a[1].n)[0], best = cs.filter(c => (c[1].emp || 0) >= 5).sort((a, b) => b[1].int / b[1].emp - a[1].int / a[1].emp)[0];
     const NC = { telefono: "el teléfono", whatsapp: "WhatsApp", email: "el correo", visita: "las visitas" };
     let a = `Actividad al ${pct(W.empresas, meta)}% de la meta (${W.empresas} de ${meta})`;
     if (A.empresas) a += `, ${W.empresas >= A.empresas ? "sube" : "baja"} ${Math.abs(pct(W.empresas - A.empresas, A.empresas))}% frente a la semana anterior`;
     a += nd < 5 ? `; trabajó prospección ${nd} de 5 días.` : ".";
     out.push(a);
-    if (best && vol && best[0] !== vol[0]) out.push(`${NC[best[0]] || best[0]} convierte ${pct(best[1].pos, best[1].n)}% y ${NC[vol[0]] || vol[0]} ${pct(vol[1].pos, vol[1].n)}%, pero usa más ${NC[vol[0]] || vol[0]}: mover volumen al canal que funciona.`.replace(/^./, c => c.toUpperCase()));
-    else if (W.llamadas) out.push(`De ${W.llamadas} llamadas contestaron ${pct(W.llamadas_contestadas, W.llamadas)}% y ${W.positivas} terminaron en respuesta positiva.`);
+    if (best && vol && best[0] !== vol[0]) out.push(`${NC[best[0]] || best[0]} consigue interés en el ${pct(best[1].int, best[1].emp)}% de las empresas y ${NC[vol[0]] || vol[0]} en el ${pct(vol[1].int, vol[1].emp)}%, pero usa más ${NC[vol[0]] || vol[0]}: mover volumen al canal que funciona.`.replace(/^./, c => c.toUpperCase()));
+    else if (W.llamadas) out.push(`De ${W.llamadas} llamadas contestaron ${pct(W.llamadas_contestadas, W.llamadas)}%. ${W.interesadas} empresas mostraron interés y ${W.cotizadas} recibieron cotización.`);
     const pv = D.proceso.filter(p => !p.prox || p.prox < D.generado).length;
     const V = D.vencidos;
     if (pv) out.push(`${pv === D.proceso.length ? `Sus ${pv}` : `${pv} de sus ${D.proceso.length}`} empresas en proceso tienen el seguimiento vencido o sin fecha: es lo primero que hay que atender.${V.total ? ` Además, ${V.total} vencidos en total (${V.edad["8+"]} de más de 8 días).` : ""}`);
@@ -117,9 +132,9 @@
   }
 
   function preguntas(D) {
-    const W = D.esta, t = W.canales.telefono || { n: 0, pos: 0 }, w = W.canales.whatsapp || { n: 0, pos: 0 }, nd = Object.keys(W.por_dia).length;
+    const W = D.esta, t = W.canales.telefono || { emp: 0, int: 0 }, w = W.canales.whatsapp || { emp: 0, int: 0 }, nd = Object.keys(W.por_dia).length;
     return [nd < 5 ? `Trabajaste ${nd} de 5 días. ¿Qué te quitó tiempo?` : "¿Cómo organizas tu día para llegar a la meta?",
-      t.n && w.n && pct(t.pos, t.n) > pct(w.pos, w.n) ? `El teléfono convierte ${pct(t.pos, t.n)}% y WhatsApp ${pct(w.pos, w.n)}%. ¿Hacemos un bloque fijo de llamadas?` : D.proceso.length ? `Tienes ${D.proceso.length} en proceso: ¿cuál cierras primero y qué necesitas?` : "¿Qué te ayudaría a conseguir más respuestas?",
+      t.emp && w.emp && pct(t.int, t.emp) > pct(w.int, w.emp) ? `Por teléfono consigues interés en el ${pct(t.int, t.emp)}% de las empresas y por WhatsApp en el ${pct(w.int, w.emp)}%. ¿Hacemos un bloque fijo de llamadas?` : D.proceso.length ? `Tienes ${D.proceso.length} en proceso: ¿cuál cierras primero y qué necesitas?` : "¿Qué te ayudaría a conseguir más respuestas?",
       `¿Cómo bajamos los ${D.vencidos.total} vencidos esta semana?`];
   }
 
@@ -135,7 +150,7 @@
     font(20, 1); col(NAVY); T(`${D.nombre} · semana del ${corto(D.semana.lunes)} al ${corto(D.semana.domingo)}`, X, 15);
     font(9); col(MUT); T(`Seguimiento semanal · generado el ${corto(D.generado)} ${D.generado.slice(0, 4)} · OA 360`, X, 21);
     // KPIs
-    const K = [[`${W.empresas}/${metaSem}`, `empresas · ${pct(W.empresas, metaSem)}% de la meta`, C], [W.llamadas, `llamadas · ${pct(W.llamadas_contestadas, W.llamadas)}% contestadas`, NAVY], [W.positivas, "respuestas positivas", OK], [D.proceso.length, "empresas en proceso", OK], [V.total, "seguimientos vencidos", M]];
+    const K = [[`${W.empresas}/${metaSem}`, `empresas · ${pct(W.empresas, metaSem)}% de la meta`, C], [W.llamadas, `llamadas · ${pct(W.llamadas_contestadas, W.llamadas)}% contestadas`, NAVY], [`${W.interesadas} · ${W.cotizadas}`, `empresas interesadas · cotizadas${W.cerradas ? " · " + W.cerradas + " cerradas" : ""}`, OK], [D.proceso.length, "empresas en proceso", OK], [V.total, "seguimientos vencidos", M]];
     const kw = (CW - 4 * 4) / 5; K.forEach(([v, l, c], i) => { const x = X + i * (kw + 4); fill(SOFT); d.roundedRect(x, 26, kw, 19, 2, 2, "F"); fill(c); d.rect(x, 26, kw, 1.2, "F"); font(17, 1); col(i === 4 ? M : NAVY); T(v, x + 4, 36.5); font(8); col(MUT); T(fit(l, kw - 7), x + 4, 41.5); });
     // tarjetas
     // Lectura
@@ -151,9 +166,9 @@
     dk.forEach((k, i) => { const v = W.por_dia[k] || 0, h = bh * v / mx, xx = bx + i * slot + slot * 0.18; fill(v < meta ? [135, 197, 226] : C); if (h) d.rect(xx, by - h, slot * 0.64, h, "F"); font(8.5, 1); col(v ? NAVY : M); T(v, xx + slot * 0.32, by - h - 1.5, { align: "center" }); font(7.5); col(MUT); const dd = new Date(k + "T12:00:00Z"); T(DL[dd.getUTCDay()] + " " + dd.getUTCDate(), xx + slot * 0.32, by + 4.5, { align: "center" }); });
     const my = by - bh * meta / mx; str(M); d.setLineWidth(0.4); d.setLineDashPattern([1.2, 1], 0); d.line(bx, my, bx + bw, my); d.setLineDashPattern([], 0);
     // 2 canales
-    x += gw + 5; card(x, r1, gw, h1, "Canales", "contactos");
-    const cs = Object.entries(W.canales).sort((a, b) => b[1].n - a[1].n).slice(0, 4), cm = Math.max(1, ...cs.map(c => c[1].n));
-    cs.forEach(([k, v], i) => { const [n, c] = CAN[k] || [k, MUT], yy = r1 + 16 + i * 11, t = pct(v.pos, v.n); font(9, 1); col(NAVY); T(n, x + 4, yy + 2.5); font(7); col(t >= 10 ? OK : MUT); T(t + "% positivas", x + 4, yy + 6.3); fill(SOFT); d.rect(x + 28, yy, gw - 44, 4.5, "F"); fill(c); d.rect(x + 28, yy, (gw - 44) * v.n / cm, 4.5, "F"); font(9, 1); col(NAVY); T(v.n, x + gw - 4, yy + 3.6, { align: "right" }); });
+    x += gw + 5; card(x, r1, gw, h1, "Canales", "empresas");
+    const cs = Object.entries(W.canales).sort((a, b) => (b[1].emp || 0) - (a[1].emp || 0)).slice(0, 4), cm = Math.max(1, ...cs.map(c => c[1].emp || 0));
+    cs.forEach(([k, v], i) => { const [n, c] = CAN[k] || [k, MUT], yy = r1 + 16 + i * 11, t = pct(v.int || 0, v.emp || 0); font(9, 1); col(NAVY); T(n, x + 4, yy + 2.5); font(7); col(t >= 10 ? OK : MUT); T(t + "% con interés", x + 4, yy + 6.3); fill(SOFT); d.rect(x + 28, yy, gw - 44, 4.5, "F"); fill(c); d.rect(x + 28, yy, (gw - 44) * (v.emp || 0) / cm, 4.5, "F"); font(9, 1); col(NAVY); T(v.emp || 0, x + gw - 4, yy + 3.6, { align: "right" }); });
     const RL = { sin_respuesta: "no contesta", hablo: "habló", enviado: "mensaje", interesado: "interesado", no_interesa: "no le interesa", propuesta: "propuesta", cita: "cita" };
     font(7.5); col(MUT); d.text(d.splitTextToSize("Llamadas: " + Object.entries(W.llamadas_resultado).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k, v]) => (RL[k] || k) + " " + v).join(" · "), gw - 8), x + 4, r1 + h1 - 9);
     // 3 en proceso
@@ -183,5 +198,5 @@
     return d;
   }
 
-  root.datosSemanaP = datosSemanaP; root.pdfSeguimientoP = pdfSeguimientoP; root.preguntasSeguimientoP = preguntas; root.lecturaSeguimientoP = lectura;
+  root.datosSemanaP = datosSemanaP; root.pdfSeguimientoP = pdfSeguimientoP; root.preguntasSeguimientoP = preguntas; root.lecturaSeguimientoP = lectura; root.interesP = interesP;
 })(window);

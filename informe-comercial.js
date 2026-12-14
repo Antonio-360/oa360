@@ -28,8 +28,8 @@
     whatsapp: { l: "WhatsApp", col: [27, 175, 122] }, visita: { l: "Visita", col: [237, 161, 0] },
     linkedin: { l: "LinkedIn", col: [232, 123, 164] }, otro: { l: "Otro", col: [74, 58, 167] }
   };
-  const CORTA = { contactado: "Contactadas", conversacion: "Positivas", diagnostico: "Citas", propuesta: "Propuestas", ganado: "Clientes" };
-  const ETAPAS = [["contactado", "Empresas contactadas"], ["conversacion", "Respuestas positivas"], ["diagnostico", "Diagnósticos / citas"], ["propuesta", "Propuestas enviadas"], ["ganado", "Clientes nuevos"]];
+  const CORTA = { contactado: "Contactadas", conversacion: "Interesadas", diagnostico: "Citas", propuesta: "Cotizadas", ganado: "Clientes" };
+  const ETAPAS = [["contactado", "Empresas contactadas"], ["conversacion", "Empresas interesadas"], ["diagnostico", "Diagnósticos / citas"], ["propuesta", "Propuestas enviadas"], ["ganado", "Clientes nuevos"]];
   const ESTADO = { nuevo: "Sin contactar", contactado: "Contactado", conversacion: "En conversación", diagnostico: "Diagnóstico", propuesta: "Propuesta", ganado: "Ganado", perdido: "Perdido", descartado: "Descartado" };
   const RES = { enviado: "Mensaje enviado", sin_respuesta: "No contesta", hablo: "Habló con alguien", interesado: "Interesado", cita: "Cita agendada", propuesta: "Propuesta enviada", ganado: "Cerró", no_interesa: "No le interesa", dato_erroneo: "Dato erróneo", nota: "Nota" };
   const POS = new Set(["interesado", "cita", "propuesta", "ganado"]);
@@ -53,6 +53,7 @@
     const d = new jsPDF({ unit: "mm", format: "letter" });
     const W = 215.9, H = 279.4, M = 14, CW = W - 2 * M;
     const E = R.embudo || {}, MT = R.metas || {};
+    const IN = R.interes || { interesadas: E.conversacion || 0, cotizadas: E.propuesta || 0, cerradas: E.ganado || 0 };
     const quien = R.persona || "Todo el equipo";
     let page = 1;
 
@@ -95,9 +96,9 @@
     const kpis = [
       ["Empresas contactadas", R.contactadas, `meta del mes ${fmt(MT.contactado)} · ${Math.round(100 * (R.contactadas || 0) / (MT.contactado || 1))}%`, CYAN],
       ["Contactos uno a uno", R.uno_a_uno, "llamadas, WhatsApp, correos y visitas", MAG],
-      ["Envíos de campaña", R.masivos, "correos masivos registrados", YEL],
-      ["Respuestas positivas", E.conversacion, `${R.contactadas ? (100 * (E.conversacion || 0) / R.contactadas).toFixed(1) : 0}% de las empresas contactadas`, OK],
-      ["Clientes nuevos", E.ganado, `meta del mes ${fmt(MT.ganado)}`, KEY],
+      ["Empresas interesadas", IN.interesadas, `${R.contactadas ? (100 * (IN.interesadas || 0) / R.contactadas).toFixed(1) : 0}% de las empresas contactadas`, OK],
+      ["Cotizaciones enviadas", IN.cotizadas, `empresas cotizadas · meta del mes ${fmt(MT.propuesta)}`, YEL],
+      ["Clientes cerrados", IN.cerradas, `meta del mes ${fmt(MT.ganado)}`, KEY],
       ["Seguimientos vencidos", R.vencidos, "pendientes de llamar · ver página 2", RED]
     ];
     const kw = (CW - 8) / 3, kh = 25;
@@ -145,9 +146,9 @@
     // ================= PÁGINA 2 · ACTIVIDAD =================
     d.addPage(); page++; y = cabecera("Actividad del periodo");
     // Canales
-    titulo("Canales", M, y, "Contactos uno a uno por canal y tasa de respuestas positivas");
+    titulo("Canales", M, y, "Empresas contactadas por canal y porcentaje que mostró interés");
     y += 10;
-    const can = Object.entries(R.canales || {}).sort((a, b) => b[1].n - a[1].n);
+    const can = Object.entries(R.interes ? Object.fromEntries(Object.entries(R.interes.canales || {}).map(([k, v]) => [k, { n: v.emp, pos: v.int }])) : (R.canales || {})).sort((a, b) => b[1].n - a[1].n);
     const cmax = Math.max(1, ...can.map(([, v]) => v.n));
     const cbx = M + 26, cbw = CW - 26 - 46;
     can.forEach(([k, v], i) => {
@@ -159,12 +160,12 @@
       font(8.5, 1); color(INK); txt(fmt(v.n), cbx + w + 2, yy + 5.5);
       // tasa
       font(14, 1); color(tasa >= 5 ? OK : INK); txt(tasa.toFixed(1) + "%", W - M - 18, yy + 6, { align: "right" });
-      font(7); color(MUTED); txt(`${fmt(v.pos)} positivas`, W - M, yy + 6, { align: "right" });
+      font(7); color(MUTED); txt(`${fmt(v.pos)} con interés`, W - M, yy + 6, { align: "right" });
     });
     y += can.length * 13 + 1;
-    font(7); color(MUTED); txt("Barra clara: contactos.  Tramo intenso: respuestas positivas (interesado, cita, propuesta o cierre).", cbx, y);
+    font(7); color(MUTED); txt("Barra clara: empresas contactadas.  Tramo intenso: empresas con interés (pidieron información, cita, cotización o cerraron).", cbx, y);
     if (can.length) { const best = can.slice().sort((a, b) => (b[1].pos / (b[1].n || 1)) - (a[1].pos / (a[1].n || 1)))[0], vol = can[0];
-      if (best[0] !== vol[0]) { y += 5; font(8); color(INK); txt(`${(CANAL[vol[0]] || {}).l} concentra el volumen, pero ${(CANAL[best[0]] || {}).l.toLowerCase()} convierte mejor (${(100 * best[1].pos / best[1].n).toFixed(1)}% frente a ${(100 * vol[1].pos / vol[1].n).toFixed(1)}%).`, M, y); } }
+      if (best[0] !== vol[0]) { y += 5; font(8); color(INK); txt(`${(CANAL[vol[0]] || {}).l} concentra el volumen, pero ${(CANAL[best[0]] || {}).l.toLowerCase()} consigue más interés (${(100 * best[1].pos / best[1].n).toFixed(1)}% frente a ${(100 * vol[1].pos / vol[1].n).toFixed(1)}%).`, M, y); } }
 
     // Contactos por día (barras apiladas por canal)
     y += 12; titulo("Contactos por día", M, y, R.desde < addD(R.hasta, -61) ? "Uno a uno, apilados por canal · últimos 62 días del periodo" : "Uno a uno, apilados por canal");
@@ -215,10 +216,10 @@
     });
     y += vh + 8;
 
-    // Respuestas positivas del periodo
+    // Empresas con interés del periodo
     const pos = (R.empresas || []).filter(e => ["conversacion", "diagnostico", "propuesta", "ganado"].includes(e.estado));
     if (pos.length && y < H - 30) {
-      titulo("Empresas con respuesta positiva", M, y); y += 5;
+      titulo("Empresas interesadas", M, y); y += 5;
       pos.slice(0, Math.floor((H - 20 - y) / 5.6)).forEach((e, i) => { const yy = y + 4 + i * 5.6;
         fill(OK); d.circle(M + 1.5, yy - 1.2, 1.2, "F"); font(8.5, 1); color(INK); txt(d.splitTextToSize(e.empresa, 95)[0], M + 5, yy);
         font(8); color(OK); txt(ESTADO[e.estado] || e.estado, M + 115, yy);
@@ -235,7 +236,7 @@
       const cols = [[M, 60, "Empresa"], [M + 61, 24, "Estado"], [M + 86, 24, "Último contacto"], [M + 111, 55, "Última anotación"], [M + 167, CW - 167, "Seguimiento"]];
       const head = () => { fill(NAVY); d.rect(M, y, CW, 7, "F"); font(7.3, 1); color(WHITE); cols.forEach(([x, , t]) => txt(t, x + 2, y + 4.7)); y += 7; };
       head();
-      font(6.6); color(MUTED); txt("Orden: respuestas positivas, luego seguimientos vencidos (en rojo), luego el resto por fecha.", W - M, 28.4, { align: "right" });
+      font(6.6); color(MUTED); txt("Orden: empresas con interés, luego seguimientos vencidos (en rojo), luego el resto por fecha.", W - M, 28.4, { align: "right" });
       emps.forEach((e, i) => {
         font(7.2); const nota = d.splitTextToSize(oracion(e.nota) || "Sin anotación", cols[3][1] - 3).slice(0, 3);
         const nom = d.splitTextToSize(e.empresa, cols[0][1] - 4).slice(0, 2);
